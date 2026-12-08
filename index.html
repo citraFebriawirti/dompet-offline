@@ -47,15 +47,15 @@
           <button type="button" data-auth-tab="register" aria-pressed="false">Daftar</button>
         </div>
         <form id="fLogin" autocomplete="on">
-          <label for="liEmail">Email</label><input id="liEmail" type="email" autocomplete="email" required>
-          <label for="liPass">Password</label><input id="liPass" type="password" autocomplete="current-password" required>
+          <label for="liEmail">Email</label><input id="liEmail" name="username" type="email" autocomplete="username" inputmode="email" required>
+          <label for="liPass">Password</label><input id="liPass" name="password" type="password" autocomplete="current-password" required>
           <button class="pri" type="submit" style="width:100%;margin-top:16px">Masuk</button>
           <div style="text-align:center;margin-top:8px"><button type="button" class="link" data-auth-tab="forgot">Lupa password?</button></div>
         </form>
         <form id="fRegister" hidden autocomplete="on">
           <label for="reName">Nama panggilan</label><input id="reName" autocomplete="nickname" maxlength="80">
-          <label for="reEmail">Email</label><input id="reEmail" type="email" autocomplete="email" required>
-          <label for="rePass">Password (min. 8 karakter)</label><input id="rePass" type="password" autocomplete="new-password" minlength="8" required>
+          <label for="reEmail">Email</label><input id="reEmail" name="username" type="email" autocomplete="username" inputmode="email" required>
+          <label for="rePass">Password (min. 8 karakter)</label><input id="rePass" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
           <button class="pri" type="submit" style="width:100%;margin-top:16px">Buat akun</button>
         </form>
         <form id="fForgot" hidden>
@@ -116,6 +116,7 @@
     </div>
   </div>
   <div class="hdrTag">Simpan Kini, Sejahtera Nanti. <span>· catatan keuangan pribadimu</span></div>
+  <div class="hello" id="hdrHello"></div>
   <div class="muted" id="hdrNote">Total saldo semua dompet</div>
   <div class="balrow">
     <div class="bal num" id="hdrBal">Rp0</div>

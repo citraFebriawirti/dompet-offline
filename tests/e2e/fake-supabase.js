@@ -23,7 +23,7 @@
         auth: {
           getSession: async () => ({ data: { session: loggedOut() ? null : session }, error: null }),
           getUser: async () => (loggedOut() ? { data: { user: null }, error: { status: 401, message: 'no' } } : { data: { user: U }, error: null }),
-          signInWithPassword: async () => { localStorage.removeItem('fake.loggedOut'); localStorage.setItem('pf-auth', '1'); return { data: { user: U, session }, error: null }; },
+          signInWithPassword: async () => { await new Promise(r => setTimeout(r, 500)); localStorage.removeItem('fake.loggedOut'); localStorage.setItem('pf-auth', '1'); return { data: { user: U, session }, error: null }; },
           signUp: async () => ({ data: { user: U, session: null }, error: null }),
           resetPasswordForEmail: async () => ({ error: null }),
           resend: async () => { window.__resent = (window.__resent || 0) + 1; return { error: null }; },

@@ -100,6 +100,11 @@ function renderHeader() {
   const s = F.sumPeriod(transactions, m.start, m.end);
   $('#hdrBal').textContent = rp(F.totalBalance(wallets, transactions, transfers));
   $('#hdrIn').textContent = rp(s.income); $('#hdrOut').textContent = rp(s.expense);
+  // Sapaan dengan nama panggilan (kalau ada) + waktu setempat
+  const h = new Date().getHours(), name = (S.d.profile?.display_name || '').trim();
+  const salam = h >= 4 && h < 11 ? 'Selamat pagi' : h < 15 && h >= 11 ? 'Selamat siang' : h < 18 && h >= 15 ? 'Selamat sore' : 'Selamat malam';
+  const hello = $('#hdrHello'), hk = salam + '|' + name;
+  if (hello.dataset.k !== hk) hello.dataset.k = hk, hello.replaceChildren(document.createTextNode(salam + (name ? ', ' : '')), ...(name ? [Object.assign(document.createElement('b'), { textContent: name })] : []), Object.assign(document.createElement('span'), { className: 'wave', textContent: ' 👋' }));
   const t = today(), from = new Date(); from.setDate(from.getDate() - 29);
   const days = F.daysBetween(isoOf(from), t), series = F.balanceSeries(wallets, transactions, transfers, days);
   Charts.sparkline($('#hdrSpark'), series);
@@ -672,12 +677,40 @@ function showAuth(tab = 'login') {
   $('#authForms').hidden = !Auth.configured;
   authTab(tab);
 }
+// ---------- Loading pada tombol ----------
+// Spinner muncul bila proses > 120 ms (tombol navigasi cepat tidak berkedip), tampil minimal 350 ms,
+// dan selama berjalan tombol tidak bisa diklik dua kali. `disabled` tidak disentuh supaya
+// handler yang sengaja menonaktifkan tombol (mis. jeda "Kirim ulang") tetap berlaku.
+function track(btn, p) {
+  if (!btn || !p || typeof p.then !== 'function') return p;
+  btn._busy = (btn._busy || 0) + 1;
+  let shownAt = 0;
+  const t = setTimeout(() => { shownAt = Date.now(); btn.classList.add('loading'); btn.setAttribute('aria-busy', 'true'); }, 120);
+  const done = async () => {
+    clearTimeout(t);
+    if (shownAt) { const left = 350 - (Date.now() - shownAt); if (left > 0) await new Promise(r => setTimeout(r, left)); }
+    if (--btn._busy <= 0) { btn._busy = 0; btn.classList.remove('loading'); btn.removeAttribute('aria-busy'); }
+  };
+  p.then(done, done);
+  return p;
+}
+// Bungkus listener: tombol = tombol submit (untuk form) atau tombol yang diklik.
+const withLoading = fn => function (e) {
+  const btn = e.type === 'submit' ? (e.submitter || $('button[type=submit]', e.target)) : (e.target.closest?.('button') || e.currentTarget);
+  if (btn?._busy) { e.preventDefault(); return; }
+  return track(btn, fn.call(this, e));
+};
+
 async function authAction(btnForm, fn) {
-  const btn = $('button[type=submit]', btnForm); btn.disabled = true; $('#authErr').textContent = '';
-  try { await fn(); } catch (e) {
-    $('#authErr').textContent = Auth.authErrorText(e);
-    if (/email not confirmed/i.test(String(e?.message || e))) $('#btnResend').hidden = false;
-  } finally { btn.disabled = false; }
+  const btn = $('button[type=submit]', btnForm);
+  if (btn._busy) return;
+  $('#authErr').textContent = '';
+  await track(btn, (async () => {
+    try { await fn(); } catch (e) {
+      $('#authErr').textContent = Auth.authErrorText(e);
+      if (/email not confirmed/i.test(String(e?.message || e))) $('#btnResend').hidden = false;
+    }
+  })());
 }
 function authMsg(m) { const b = $('#authMsg'); b.textContent = m; b.hidden = false; }
 
@@ -743,8 +776,8 @@ document.addEventListener('click', async e => {
   else if (ds.transfer) { const f = S.d.transfers.find(x => x.id === ds.transfer); if (f) openTransfer(f); }
   else if (ds.draft) openDraft(ds.draft);
   else if (ds.aiRetry) {
-    b.disabled = true; toast('Menganalisis dengan AI…');
-    await Scanner.cloudProcess(ds.aiRetry, S.user.id, catNames()); await reload(); await openDraft(ds.aiRetry);
+    if (b._busy) return; toast('Menganalisis dengan AI…');
+    await track(b, (async () => { await Scanner.cloudProcess(ds.aiRetry, S.user.id, catNames()); await reload(); await openDraft(ds.aiRetry); })());
   }
   else if (ds.wallet) editWallet(S.d.wallets.find(w => w.id === ds.wallet));
   else if (ds.budget) editBudget(S.d.budgets.find(x => x.id === ds.budget));
@@ -754,51 +787,51 @@ document.addEventListener('click', async e => {
     const n = S.d.transactions.filter(t => t.category_id === c.id).length;
     if (S.d.budget_items.some(i => i.category_id === c.id)) { toast('Kategori dipakai di anggaran. Hapus dari anggaran dulu.'); return; }
     if (!(await ask(n ? `Kategori "${c.name}" dipakai ${n} transaksi. Transaksi tetap ada, tetapi tampil sebagai kategori lama yang dihapus. Hapus?` : `Hapus kategori "${c.name}"?`, 'Hapus'))) return;
-    await Repo.remove('categories', c.id); if (syncOn()) Sync.schedule(); await reload();
+    await track(b, (async () => { await Repo.remove('categories', c.id); if (syncOn()) Sync.schedule(); await reload(); })());
   }
-  else if (ds.retry) { await Sync.retry(ds.retry); await reload(); }
-  else if (ds.keepMine) { await Sync.keepMine(ds.keepMine); await reload(); }
-  else if (ds.useServer) { if (await ask('Buang perubahan dari perangkat ini untuk data tersebut?', 'Buang')) { await Sync.useServer(ds.useServer); await reload(); } }
+  else if (ds.retry) { if (!b._busy) await track(b, Sync.retry(ds.retry).then(reload)); }
+  else if (ds.keepMine) { if (!b._busy) await track(b, Sync.keepMine(ds.keepMine).then(reload)); }
+  else if (ds.useServer) { if (await ask('Buang perubahan dari perangkat ini untuk data tersebut?', 'Buang')) await track(b, Sync.useServer(ds.useServer).then(reload)); }
   else if (ds.authTab) authTab(ds.authTab);
-  else if (b.id === 'legacyImport') { if (await importLegacy(S.legacy)) { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); } }
+  else if (b.id === 'legacyImport') { if (b._busy) return; await track(b, (async () => { if (await importLegacy(S.legacy)) { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); } })()); }
   else if (b.id === 'legacyDismiss') { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); }
 });
 
-$('#txForm').addEventListener('submit', submitTx);
-$('#delBtn').addEventListener('click', deleteTxOrDraft);
-$('#trForm').addEventListener('submit', submitTransfer);
-$('#trDel').addEventListener('click', async () => {
+$('#txForm').addEventListener('submit', withLoading(submitTx));
+$('#delBtn').addEventListener('click', withLoading(deleteTxOrDraft));
+$('#trForm').addEventListener('submit', withLoading(submitTransfer));
+$('#trDel').addEventListener('click', withLoading(async () => {
   if (!(await ask('Hapus transfer ini? Saldo kedua dompet akan dihitung ulang.', 'Hapus'))) return;
   await Repo.remove('transfers', S.edit.transfer); toast('Transfer dihapus'); if (syncOn()) Sync.schedule(); await reload(); back();
-});
-$('#wForm').addEventListener('submit', submitWallet);
+}));
+$('#wForm').addEventListener('submit', withLoading(submitWallet));
 $('#wCancel').addEventListener('click', () => editWallet(null));
-$('#wDel').addEventListener('click', deleteWallet);
+$('#wDel').addEventListener('click', withLoading(deleteWallet));
 $('#bNew').addEventListener('click', () => editBudget(null));
 $('#bCancel').addEventListener('click', () => { $('#bForm').hidden = true; });
 $('#bAddItem').addEventListener('click', () => $('#bItems').insertAdjacentHTML('beforeend', itemRow()));
-$('#bForm').addEventListener('submit', submitBudget);
-$('#bDel').addEventListener('click', deleteBudget);
-$('#pForm').addEventListener('submit', async e => {
+$('#bForm').addEventListener('submit', withLoading(submitBudget));
+$('#bDel').addEventListener('click', withLoading(deleteBudget));
+$('#pForm').addEventListener('submit', withLoading(async e => {
   e.preventDefault();
   await Repo.save('profiles', { ...clean(S.d.profile || { id: S.user.id }), display_name: $('#pName').value.trim() || null, timezone: $('#pTz').value });
   $('#pName').blur(); toast('Profil tersimpan'); if (syncOn()) Sync.schedule(); await reload();
-});
-$('#catForm').addEventListener('submit', async e => {
+}));
+$('#catForm').addEventListener('submit', withLoading(async e => {
   e.preventDefault();
   const name = $('#catName').value.trim(), type = $('#catType').value;
   if (!name) return;
   if (S.d.categories.some(c => c.type === type && c.name.toLowerCase() === name.toLowerCase())) { toast('Kategori sudah ada.'); return; }
   await Repo.save('categories', { id: uuid(), name, type, icon: null, is_default: false });
   $('#catName').value = ''; if (syncOn()) Sync.schedule(); await reload();
-});
+}));
 $('#syncBtn').addEventListener('click', () => { if (!syncOn()) { go('set'); return; } if (!navigator.onLine) { toast('Offline — sinkronisasi berjalan otomatis saat online.'); return; } Sync.syncNow(); });
-$('#syncNow').addEventListener('click', () => Sync.syncNow());
-$('#logout').addEventListener('click', logout);
-$('#expCsv').addEventListener('click', exportCsv);
-$('#expJson').addEventListener('click', exportJson);
+$('#syncNow').addEventListener('click', withLoading(() => Sync.syncNow()));
+$('#logout').addEventListener('click', withLoading(logout));
+$('#expCsv').addEventListener('click', withLoading(async () => exportCsv()));
+$('#expJson').addEventListener('click', withLoading(async () => exportJson()));
 $('#impJson').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await importFile(f); });
-$('#ocrWarm').addEventListener('click', warmOcr);
+$('#ocrWarm').addEventListener('click', withLoading(async () => warmOcr()));
 $('#ocrWarm2').addEventListener('click', warmOcr);
 
 // Nominal: format ribuan saat mengetik
@@ -880,14 +913,25 @@ document.addEventListener('paste', e => {
 });
 
 // Auth forms
+// Minta browser menyimpan email+password (Chrome/Edge/Android). Login di sini tanpa reload halaman,
+// jadi tanpa ini pengelola password sering tidak menawarkan "Simpan password?".
+async function savePassword(email, password) {
+  try {
+    if (window.PasswordCredential && navigator.credentials?.store)
+      await navigator.credentials.store(new PasswordCredential({ id: email, password, name: email }));
+  } catch { /* ditolak / tidak didukung: abaikan */ }
+}
 $('#fLogin').addEventListener('submit', e => { e.preventDefault(); authAction(e.target, async () => {
-  const u = await Auth.signIn($('#liEmail').value.trim(), $('#liPass').value);
+  const email = $('#liEmail').value.trim(), pass = $('#liPass').value;
+  const u = await Auth.signIn(email, pass);
+  await savePassword(email, pass);
   $('#liPass').value = '';
   await enter({ id: u.id, email: u.email, offline: false });
 }); });
 $('#fRegister').addEventListener('submit', e => { e.preventDefault(); authAction(e.target, async () => {
   if ($('#rePass').value.length < 8) throw new Error('Password should be at least 8 characters');
   const r = await Auth.signUp($('#reEmail').value.trim(), $('#rePass').value, $('#reName').value.trim());
+  await savePassword($('#reEmail').value.trim(), $('#rePass').value);
   $('#rePass').value = '';
   if (r.session) await enter({ id: r.user.id, email: r.user.email, offline: false });
   else {
@@ -897,7 +941,7 @@ $('#fRegister').addEventListener('submit', e => { e.preventDefault(); authAction
     $('#btnResend').hidden = false;
   }
 }); });
-$('#btnResend').addEventListener('click', async () => {
+$('#btnResend').addEventListener('click', withLoading(async () => {
   const b = $('#btnResend'), email = $('#liEmail').value.trim();
   if (!email) { $('#authErr').textContent = 'Isi email kamu dulu di kolom Email.'; return; }
   b.disabled = true; $('#authErr').textContent = '';
@@ -907,7 +951,7 @@ $('#btnResend').addEventListener('click', async () => {
     let n = 60; b.textContent = `Kirim ulang (${n} dtk)`;
     const iv = setInterval(() => { n--; b.textContent = `Kirim ulang (${n} dtk)`; if (n <= 0) { clearInterval(iv); b.disabled = false; b.textContent = 'Kirim ulang email verifikasi'; } }, 1000);
   } catch (e) { $('#authErr').textContent = Auth.authErrorText(e); b.disabled = false; }
-});
+}));
 $('#fForgot').addEventListener('submit', e => { e.preventDefault(); authAction(e.target, async () => {
   await Auth.resetPassword($('#fgEmail').value.trim());
   authMsg('Jika email terdaftar, tautan reset password sudah dikirim.');
@@ -918,8 +962,8 @@ $('#fNewPass').addEventListener('submit', e => { e.preventDefault(); authAction(
   toast('Password diperbarui');
   const u = await Auth.currentUser(); if (u) await enter(u); else authTab('login');
 }); });
-$('#btnLocalMode').addEventListener('click', async () => enter(Auth.useLocalMode()));
-$('#fOnboard').addEventListener('submit', submitOnboarding);
+$('#btnLocalMode').addEventListener('click', withLoading(async () => enter(Auth.useLocalMode())));
+$('#fOnboard').addEventListener('submit', withLoading(submitOnboarding));
 // Lewati: pakai isian bawaan (dompet "Tunai", saldo Rp0) — semua bisa diubah nanti
 $('#obSkip').addEventListener('click', () => {
   if (!$('#obWName').value.trim()) $('#obWName').value = 'Tunai';

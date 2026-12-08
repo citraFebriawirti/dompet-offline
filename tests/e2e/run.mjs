@@ -309,8 +309,12 @@ if (MODE === 'local') {
     await click('#liPass + .eye');
     assert(await page.$eval('#liPass', e => e.type) === 'password', 'tombol mata tidak menyembunyikan lagi');
     await click('#fLogin button[type=submit]');
+    await wait(() => document.querySelector('#fLogin button[type=submit]').classList.contains('loading'), null, 3000);
+    await (await page.$('#fLogin')).screenshot({ path: join(HERE, 'login-loading.png') });
+    await click('#fLogin button[type=submit]'); // klik ganda saat loading diabaikan
     await wait(() => document.querySelector('#v-home').classList.contains('on'), null, 20000);
     await wait(() => document.querySelector('#recent').textContent.includes('Toko Fake'));
+    await wait(() => !document.querySelector('#fLogin button[type=submit]').classList.contains('loading'));
   });
 }
 
