@@ -178,6 +178,20 @@ if (MODE === 'local') {
     assert(await count('transactions') === 1, 'tx server'); assert(await count('wallets') === 2, 'wallet server');
     const local = await idb('transactions'); assert(local[0]._sync === 'synced' && local[0].version === 1, JSON.stringify(local[0]));
   });
+  await step('hapus dompet yang sudah tersinkron → terhapus di server, tanpa gagal sinkron', async () => {
+    await click('[data-go="wallets"]'); await type('#wName', 'Dompet Sementara'); await click('#wForm button[type=submit]');
+    await wait(() => document.querySelector('#walletList').textContent.includes('Dompet Sementara'));
+    await syncNow();
+    assert(await count('wallets', "name = 'Dompet Sementara' and deleted_at is null") === 1, 'wallet belum di server');
+    await page.evaluate(() => [...document.querySelectorAll('#walletList [data-wallet]')].find(b => b.textContent.includes('Dompet Sementara')).click());
+    await click('#wDel'); await click('#mYes');
+    await wait(() => !document.querySelector('#walletList').textContent.includes('Dompet Sementara'));
+    await click('#v-wallets [data-back]');
+    await syncNow();
+    assert(await count('wallets', "name = 'Dompet Sementara' and deleted_at is not null") === 1, 'wallet tidak terhapus di server');
+    const bad = (await idb('outbox')).filter(o => o.status !== 'pending');
+    assert(bad.length === 0, 'outbox bermasalah: ' + JSON.stringify(bad.map(o => [o.kind, o.status, o.error])));
+  });
   await step('OFFLINE: catat pemasukan + transfer → antre di outbox', async () => {
     await page.setOfflineMode(true);
     await wait(() => !navigator.onLine);

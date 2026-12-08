@@ -579,7 +579,10 @@ async function renderSettings() {
   const issues = syncOn() ? await Sync.issues() : [];
   const tname = { wallets: 'Dompet', categories: 'Kategori', transactions: 'Transaksi', transfers: 'Transfer', budgets: 'Anggaran', budget_items: 'Item anggaran', attachments: 'Bukti', profiles: 'Profil' };
   $('#issueList').innerHTML = issues.map(o => {
-    const desc = o.data?.name || o.data?.party || (o.data?.amount ? rp(o.data.amount) : '') || o.record_id.slice(0, 8);
+    const loc = ({ wallets: S.allWallets, categories: S.allCats }[o.table] || []).find(r => r.id === o.record_id)
+      || S.d.transactions.find(r => r.id === o.record_id) || S.d.transfers.find(r => r.id === o.record_id) || {};
+    const src = o.data && Object.keys(o.data).length ? o.data : loc;
+    const desc = (o.kind === 'delete' ? 'hapus · ' : '') + (src.name || src.party || (src.amount ? rp(src.amount) : '') || o.record_id.slice(0, 8));
     if (o.status === 'conflict') {
       const sv = o.server || {};
       return `<div class="warn"><b>Konflik ${esc(tname[o.table] || o.table)}</b>: ${esc(desc)}. Data ini diubah di perangkat lain${sv.deleted_at ? ' (dan sudah dihapus di sana)' : ''}.

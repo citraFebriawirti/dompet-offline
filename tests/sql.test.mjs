@@ -186,3 +186,13 @@ test('tanpa login: sync_push ditolak', async () => {
   await assert.rejects(db.query(`select public.sync_push($1, '[]'::jsonb)`, [uuid()]));
   await db.exec('reset role;');
 });
+
+test('sync_push: op hapus dengan data {} diterima (data null = invalid_data)', async () => {
+  const id = uuid();
+  const [c] = await as(A, () => push([{ op_id: uuid(), table: 'wallets', id, kind: 'upsert', base_version: null, data: { name: 'Hapus Saya', type: 'cash', opening_balance: 0 } }]));
+  assert.equal(c.status, 'ok');
+  const [bad] = await as(A, () => push([{ op_id: uuid(), table: 'wallets', id, kind: 'delete', base_version: c.record.version, data: null }]));
+  assert.equal(bad.status, 'error'); assert.match(bad.message, /invalid_data/);
+  const [ok] = await as(A, () => push([{ op_id: uuid(), table: 'wallets', id, kind: 'delete', base_version: c.record.version, data: {} }]));
+  assert.equal(ok.status, 'ok'); assert.ok(ok.record.deleted_at);
+});

@@ -138,7 +138,9 @@ async function push() {
   let transient = false;
   // Perubahan yang dulu gagal karena izin server (mis. GRANT belum dipasang) dicoba ulang otomatis.
   for (const op of await DB.all('outbox')) {
-    if (op.status === 'failed' && /permission denied/i.test(op.error || '')) {
+    // Juga: operasi hapus versi lama mengirim data null → server menjawab invalid_data.
+    if (op.status === 'failed' && (/permission denied/i.test(op.error || '') || (op.kind === 'delete' && /invalid_data/.test(op.error || '')))) {
+      if (op.data == null) op.data = {};
       op.status = 'pending'; op.error = null; await DB.put('outbox', op);
       const store = storeOf(op.table), rec = await DB.get(store, op.record_id);
       if (rec && rec._sync === 'failed') { rec._sync = 'pending'; delete rec._error; await DB.put(store, rec); }
@@ -167,7 +169,7 @@ async function push() {
     try {
       const { data, error } = await sb.rpc('sync_push', {
         p_device_id: deviceId,
-        p_ops: chosen.map(o => ({ op_id: o.op_id, table: o.table, id: o.record_id, kind: o.kind, base_version: o.base_version, data: o.data })),
+        p_ops: chosen.map(o => ({ op_id: o.op_id, table: o.table, id: o.record_id, kind: o.kind, base_version: o.base_version, data: o.data ?? {} })),
       });
       if (error) throw error;
       results = data;

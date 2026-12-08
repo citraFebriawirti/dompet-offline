@@ -39,7 +39,7 @@ async function enqueue(x, table, rec, kind) {
       return 'dropped';
     }
     last.kind = kind;
-    last.data = kind === 'delete' ? null : payloadOf(rec);
+    last.data = kind === 'delete' ? {} : payloadOf(rec);
     last.updated_at = new Date().toISOString();
     await x.put('outbox', last);
     return 'merged';
@@ -47,7 +47,7 @@ async function enqueue(x, table, rec, kind) {
   await x.put('outbox', {
     op_id: uuid(), seq: nextSeq(), table, record_id: rec.id, kind,
     base_version: rec.version ?? null,
-    data: kind === 'delete' ? null : payloadOf(rec),
+    data: kind === 'delete' ? {} : payloadOf(rec),
     status: 'pending', attempts: 0, error: null, created_at: new Date().toISOString(),
   });
   return 'queued';
