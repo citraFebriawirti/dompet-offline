@@ -1,0 +1,39 @@
+<!-- Supabase → Authentication → Emails → Templates → "Confirm signup"
+     Subject: Verifikasi email akun Personal Finance kamu
+     Variabel Supabase: {{ .ConfirmationURL }}, {{ .Email }}, {{ .Data.display_name }} -->
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifikasi email</title></head>
+<body style="margin:0;padding:0;background:#f4f2fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#151a2e">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2fb;padding:32px 12px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:22px;overflow:hidden;box-shadow:0 8px 32px rgba(40,50,110,.12)">
+        <!-- Header gradasi -->
+        <tr><td style="background:#0b8f99;background-image:linear-gradient(135deg,#0b8f99,#5b45d6);padding:28px 28px 26px;color:#ffffff">
+          <div style="font-size:15px;font-weight:700;letter-spacing:.2px;opacity:.95">💳 Personal Finance</div>
+          <div style="font-size:24px;font-weight:800;margin-top:14px;line-height:1.25">Satu langkah lagi!</div>
+          <div style="font-size:14px;margin-top:6px;opacity:.9">Verifikasi email untuk mengaktifkan akunmu.</div>
+        </td></tr>
+        <!-- Isi -->
+        <tr><td style="padding:28px">
+          <p style="margin:0 0 12px;font-size:16px">Halo{{ if .Data.display_name }} <b>{{ .Data.display_name }}</b>{{ end }} 👋</p>
+          <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#3b4160">
+            Terima kasih sudah mendaftar dengan <b>{{ .Email }}</b>. Ketuk tombol di bawah untuk memverifikasi email kamu — setelah itu kamu langsung masuk dan datamu tersinkron di semua perangkat.
+          </p>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px">
+            <tr><td align="center" bgcolor="#0b8f99" style="border-radius:14px;background:#0b8f99;background-image:linear-gradient(135deg,#0b8f99,#5b45d6)">
+              <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 30px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:14px">Verifikasi email saya</a>
+            </td></tr>
+          </table>
+          <p style="margin:0 0 6px;font-size:13px;color:#545b78">Tombol tidak berfungsi? Salin tautan ini ke browser:</p>
+          <p style="margin:0 0 22px;font-size:12px;word-break:break-all"><a href="{{ .ConfirmationURL }}" style="color:#5b45d6">{{ .ConfirmationURL }}</a></p>
+          <div style="background:#f4f2fb;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.5;color:#545b78">
+            🔒 Tautan ini hanya berlaku sebentar dan hanya bisa dipakai sekali. Kalau kamu tidak merasa mendaftar, abaikan saja email ini — tidak ada akun yang aktif tanpa verifikasi.
+          </div>
+        </td></tr>
+      </table>
+      <div style="font-size:12px;color:#8a90ad;margin-top:16px">Personal Finance · catatan keuangan pribadi kamu</div>
+    </td></tr>
+  </table>
+</body>
+</html>

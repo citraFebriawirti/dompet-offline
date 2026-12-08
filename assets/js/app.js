@@ -664,7 +664,7 @@ function authTab(tab) {
   $$('[data-auth-tab]').forEach(b => b.getAttribute('aria-pressed') !== null && b.setAttribute('aria-pressed', String(b.dataset.authTab === tab)));
   $('#fLogin').hidden = tab !== 'login'; $('#fRegister').hidden = tab !== 'register'; $('#fForgot').hidden = tab !== 'forgot'; $('#fNewPass').hidden = tab !== 'newpass';
   $('.tabs').hidden = tab === 'newpass';
-  $('#authErr').textContent = ''; $('#authMsg').hidden = true;
+  $('#authErr').textContent = ''; $('#authMsg').hidden = true; $('#btnResend').hidden = true;
 }
 function showAuth(tab = 'login') {
   screen('auth');
@@ -674,7 +674,10 @@ function showAuth(tab = 'login') {
 }
 async function authAction(btnForm, fn) {
   const btn = $('button[type=submit]', btnForm); btn.disabled = true; $('#authErr').textContent = '';
-  try { await fn(); } catch (e) { $('#authErr').textContent = Auth.authErrorText(e); } finally { btn.disabled = false; }
+  try { await fn(); } catch (e) {
+    $('#authErr').textContent = Auth.authErrorText(e);
+    if (/email not confirmed/i.test(String(e?.message || e))) $('#btnResend').hidden = false;
+  } finally { btn.disabled = false; }
 }
 function authMsg(m) { const b = $('#authMsg'); b.textContent = m; b.hidden = false; }
 
@@ -798,6 +801,27 @@ document.addEventListener('input', e => {
   if (e.target.closest('#txForm') && ['amount', 'date', 'party', 'ref'].includes(e.target.id)) checkDup();
 });
 ['#q', '#fMonth', '#fType', '#fWallet'].forEach(s => $(s).addEventListener('input', renderTx));
+// Tombol mata: tampilkan / sembunyikan password
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+for (const inp of document.querySelectorAll('input[type="password"]')) {
+  const wrap = document.createElement('div'); wrap.className = 'pw';
+  inp.replaceWith(wrap); wrap.append(inp);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'eye'; b.innerHTML = EYE;
+  b.setAttribute('aria-label', 'Tampilkan password'); b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    b.innerHTML = show ? EYE_OFF : EYE;
+    b.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+    b.setAttribute('aria-pressed', String(show));
+    inp.focus();
+  });
+  // setelah form dikirim, kembalikan ke tersembunyi
+  inp.form?.addEventListener('submit', () => { if (inp.type === 'text') b.click(); });
+  wrap.append(b);
+}
 ['#rKind', '#rDate'].forEach(s => $(s).addEventListener('input', renderReport));
 { let lastW = innerWidth; addEventListener('resize', debounce(() => { if (innerWidth !== lastW) { lastW = innerWidth; render(); } }, 200)); }
 $('#bMonth').addEventListener('input', renderBudgets);
@@ -825,8 +849,24 @@ $('#fRegister').addEventListener('submit', e => { e.preventDefault(); authAction
   const r = await Auth.signUp($('#reEmail').value.trim(), $('#rePass').value, $('#reName').value.trim());
   $('#rePass').value = '';
   if (r.session) await enter({ id: r.user.id, email: r.user.email, offline: false });
-  else { authTab('login'); authMsg('Akun dibuat. Cek email untuk verifikasi, lalu login.'); }
+  else {
+    const email = $('#reEmail').value.trim();
+    authTab('login'); $('#liEmail').value = email;
+    authMsg(`Akun dibuat. Kami sudah mengirim email verifikasi ke ${email}. Buka email itu dan klik tautannya — setelah itu kamu bisa login. Tidak ada? Cek folder Spam/Promosi.`);
+    $('#btnResend').hidden = false;
+  }
 }); });
+$('#btnResend').addEventListener('click', async () => {
+  const b = $('#btnResend'), email = $('#liEmail').value.trim();
+  if (!email) { $('#authErr').textContent = 'Isi email kamu dulu di kolom Email.'; return; }
+  b.disabled = true; $('#authErr').textContent = '';
+  try {
+    await Auth.resendVerification(email);
+    authMsg(`Email verifikasi dikirim ulang ke ${email}. Cek kotak masuk & folder Spam.`);
+    let n = 60; b.textContent = `Kirim ulang (${n} dtk)`;
+    const iv = setInterval(() => { n--; b.textContent = `Kirim ulang (${n} dtk)`; if (n <= 0) { clearInterval(iv); b.disabled = false; b.textContent = 'Kirim ulang email verifikasi'; } }, 1000);
+  } catch (e) { $('#authErr').textContent = Auth.authErrorText(e); b.disabled = false; }
+});
 $('#fForgot').addEventListener('submit', e => { e.preventDefault(); authAction(e.target, async () => {
   await Auth.resetPassword($('#fgEmail').value.trim());
   authMsg('Jika email terdaftar, tautan reset password sudah dikirim.');
@@ -860,9 +900,20 @@ window.addEventListener('offline', renderSyncChip);
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Versi baru aplikasi tersedia — muat ulang untuk memakai.', 6000); had = true; });
   }
   let recovery = /type=recovery/.test(location.hash);
+  // Kembali dari tautan verifikasi email (atau tautannya kedaluwarsa)
+  const hp = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
+  const verified = /^(signup|email)$/.test(hp.get('type') || '');
+  const linkErr = hp.get('error_description');
   Auth.onAuthChange(event => { if (event === 'PASSWORD_RECOVERY') { recovery = true; showAuth('newpass'); } });
   const user = await Auth.currentUser();
   if (recovery && Auth.configured) return showAuth('newpass');
-  if (!user) return showAuth('login');
+  if (verified || linkErr) history.replaceState(null, '', location.pathname);
+  if (!user) {
+    showAuth('login');
+    if (linkErr) { $('#authErr').textContent = 'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Login untuk meminta tautan baru.'; $('#btnResend').hidden = false; }
+    else if (verified) authMsg('Email berhasil diverifikasi. Silakan login.');
+    return;
+  }
   await enter(user);
+  if (verified) toast('Email berhasil diverifikasi ✓ Selamat datang!', 4000);
 })();

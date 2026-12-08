@@ -75,6 +75,11 @@ export async function signUp(email, password, displayName) {
   if (data.session) remember(data.user);
   return data; // data.session null => perlu verifikasi email
 }
+// Kirim ulang email verifikasi pendaftaran.
+export async function resendVerification(email) {
+  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirect() } });
+  if (error) throw error;
+}
 export async function resetPassword(email) {
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirect() });
   if (error) throw error;
@@ -95,7 +100,10 @@ export function authErrorText(e) {
   if (/email not confirmed/i.test(m)) return 'Email belum diverifikasi. Cek kotak masuk kamu.';
   if (/already registered|already exists/i.test(m)) return 'Email sudah terdaftar. Silakan login.';
   if (/password should be|at least/i.test(m)) return 'Password terlalu lemah (minimal 8 karakter).';
+  if (/email rate limit/i.test(m)) return 'Batas kirim email dari Supabase tercapai (paket gratis hanya beberapa email per jam). Coba lagi nanti, atau pasang SMTP sendiri.';
   if (/rate limit|too many/i.test(m)) return 'Terlalu banyak percobaan. Coba lagi beberapa saat.';
+  if (/not authorized/i.test(m)) return 'Email ini tidak diizinkan oleh server email bawaan Supabase (hanya mengirim ke anggota tim project). Pasang SMTP sendiri agar bisa mengirim ke email mana pun.';
+  if (/error sending/i.test(m)) return 'Server gagal mengirim email. Periksa pengaturan SMTP di Supabase.';
   if (/fetch|network/i.test(m)) return 'Tidak ada koneksi internet. Login/daftar memerlukan internet.';
   return m || 'Terjadi kesalahan.';
 }

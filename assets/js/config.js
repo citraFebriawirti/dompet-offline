@@ -3,10 +3,10 @@
 // - service_role key, password database, dan API key AI hanya boleh ada di Supabase Edge Function secrets.
 // Kosongkan keduanya untuk menjalankan aplikasi dalam "mode lokal" (tanpa akun & tanpa sinkronisasi).
 export const CONFIG = {
-  supabaseUrl: '',      // contoh: 'https://abcdefgh.supabase.co'
-  supabaseAnonKey: '',  // contoh: 'sb_publishable_...' atau anon key
-  receiptBucket: 'receipts',
-  aiFunction: 'extract-receipt',
+  supabaseUrl: "https://qjnqpdvllgswyvswmgqi.supabase.co", // contoh: 'https://abcdefgh.supabase.co'
+  supabaseAnonKey: "sb_publishable_1m031SVtE-bBmmU1suypsA_X-bE29IG", // contoh: 'sb_publishable_...' atau anon key
+  receiptBucket: "receipts",
+  aiFunction: "extract-receipt",
   // Berapa lama sesi boleh dipakai offline sejak terakhir terverifikasi online.
   offlineSessionDays: 30,
 };

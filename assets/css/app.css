@@ -172,3 +172,11 @@ details pre{white-space:pre-wrap;font-size:13px;background:var(--glass-soft);bor
 .ctable table{width:100%;border-collapse:collapse;margin-top:4px}
 .ctable th,.ctable td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}.ctable th{color:var(--mute);font-weight:600}
 .ctable .num{text-align:right}
+
+/* ---------- Password + tombol mata ---------- */
+.pw{position:relative}
+.pw input{padding-right:50px}
+.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;min-height:38px;height:38px;padding:0;border:0;border-radius:10px;
+  background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--mute);display:grid;place-items:center}
+.pw .eye:hover{color:var(--ink);background:var(--line)}
+.pw .eye:focus-visible{outline:2px solid var(--c-line);outline-offset:1px}

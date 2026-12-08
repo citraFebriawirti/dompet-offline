@@ -43,9 +43,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (MODE === 'sync' && p === '/vendor/supabase.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(FAKE); }
-  if (MODE === 'sync' && p === '/assets/js/config.js') {
+  if (p === '/assets/js/config.js') {
+    const [u, k] = MODE === 'sync' ? ['https://fake.supabase.co', 'anon'] : ['', ''];
     res.writeHead(200, { 'content-type': 'text/javascript' });
-    return res.end(readFileSync(join(ROOT, 'assets/js/config.js'), 'utf8').replace("supabaseUrl: ''", "supabaseUrl: 'https://fake.supabase.co'").replace("supabaseAnonKey: ''", "supabaseAnonKey: 'anon'"));
+    return res.end(readFileSync(join(ROOT, 'assets/js/config.js'), 'utf8')
+      .replace(/supabaseUrl:\s*(['"]).*?\1/, `supabaseUrl: '${u}'`).replace(/supabaseAnonKey:\s*(['"]).*?\1/, `supabaseAnonKey: '${k}'`));
   }
   // Tiru "npx serve" (cleanUrls): /index.html -> 301 /index
   if (p === '/index.html') { res.writeHead(301, { location: '/index' }); return res.end(); }
@@ -282,8 +284,26 @@ if (MODE === 'local') {
     const dbs = await page.evaluate(() => indexedDB.databases().then(d => d.map(x => x.name)));
     assert(!dbs.includes('pf-' + A), 'db masih ada: ' + dbs);
   });
+  await step('daftar → diminta verifikasi email, email terisi, bisa kirim ulang', async () => {
+    await click('[data-auth-tab="register"]');
+    await type('#reName', 'Baru'); await type('#reEmail', 'baru@example.com'); await type('#rePass', 'password123');
+    await click('#fRegister button[type=submit]');
+    await wait(() => !document.querySelector('#authMsg').hidden && !document.querySelector('#fLogin').hidden);
+    const r = await page.evaluate(() => ({ msg: document.querySelector('#authMsg').textContent, email: document.querySelector('#liEmail').value, resend: !document.querySelector('#btnResend').hidden }));
+    assert(/verifikasi/.test(r.msg) && r.email === 'baru@example.com' && r.resend, JSON.stringify(r));
+    await click('#btnResend');
+    await wait(() => window.__resent === 1 && document.querySelector('#btnResend').disabled);
+    await (await page.$('#v-auth .card')).screenshot({ path: join(HERE, 'register-verify.png') });
+    await page.evaluate(() => { document.querySelector('#liEmail').value = ''; });
+  });
   await step('login lagi → data ditarik ulang dari cloud', async () => {
-    await type('#liEmail', 'a@example.com'); await type('#liPass', 'password123'); await click('#fLogin button[type=submit]');
+    await type('#liEmail', 'a@example.com'); await type('#liPass', 'password123');
+    await click('#liPass + .eye');
+    assert(await page.$eval('#liPass', e => e.type) === 'text', 'tombol mata tidak menampilkan password');
+    await (await page.$('#fLogin')).screenshot({ path: join(HERE, 'login-eye.png') });
+    await click('#liPass + .eye');
+    assert(await page.$eval('#liPass', e => e.type) === 'password', 'tombol mata tidak menyembunyikan lagi');
+    await click('#fLogin button[type=submit]');
     await wait(() => document.querySelector('#v-home').classList.contains('on'), null, 20000);
     await wait(() => document.querySelector('#recent').textContent.includes('Toko Fake'));
   });

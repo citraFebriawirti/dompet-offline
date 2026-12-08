@@ -26,6 +26,7 @@
           signInWithPassword: async () => { localStorage.removeItem('fake.loggedOut'); localStorage.setItem('pf-auth', '1'); return { data: { user: U, session }, error: null }; },
           signUp: async () => ({ data: { user: U, session: null }, error: null }),
           resetPasswordForEmail: async () => ({ error: null }),
+          resend: async () => { window.__resent = (window.__resent || 0) + 1; return { error: null }; },
           updateUser: async () => ({ error: null }),
           signOut: async () => { localStorage.setItem('fake.loggedOut', '1'); return { error: null }; },
           onAuthStateChange() {},
