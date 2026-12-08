@@ -306,8 +306,14 @@
     <div id="issueList"></div>
   </div>
   <div class="card">
-    <h2>Kategori</h2>
-    <div id="catList"></div>
+    <div class="spread"><h2>Kategori</h2><span class="muted small" id="catTotal"></span></div>
+    <div class="tabs cattabs" role="group" aria-label="Jenis kategori" style="margin:12px 0 10px">
+      <button type="button" data-cat-tab="expense" aria-pressed="true">Pengeluaran <span class="cnt" id="catCntExp"></span></button>
+      <button type="button" data-cat-tab="income" aria-pressed="false">Pemasukan <span class="cnt" id="catCntInc"></span></button>
+    </div>
+    <input id="catSearch" type="search" placeholder="Cari kategori…" aria-label="Cari kategori" hidden style="margin-bottom:10px">
+    <div id="catList" class="catcloud"></div>
+    <button type="button" class="link" id="catMore" hidden style="margin-top:10px"></button>
     <form class="row" id="catForm" style="margin-top:10px">
       <input id="catName" placeholder="Nama kategori baru" maxlength="60" required>
       <select id="catType" class="none" style="flex:0 1 150px"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>

@@ -1,7 +1,7 @@
 // Service worker: precache app shell + mesin OCR + model bahasa (cache-first, berversi).
 // TIDAK meng-cache request lintas origin (Supabase API, Auth, Storage, Realtime):
 // data privat dikelola lewat IndexedDB + sync engine, bukan Cache Storage.
-const CACHE = 'pf-shell-v22';
+const CACHE = 'pf-shell-v23';
 const SHELL = './';
 const FILES = [
   SHELL, 'manifest.json', 'icon.svg',

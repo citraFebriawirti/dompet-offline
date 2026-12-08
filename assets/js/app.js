@@ -590,14 +590,38 @@ async function renderSettings() {
       <div class="row" style="margin-top:6px"><button class="sm" data-retry="${esc(o.op_id)}">Coba lagi</button><button class="sm dan" data-use-server="${esc(o.op_id)}">Batalkan perubahan</button></div></div>`;
   }).join('');
 
-  const used = id => S.d.transactions.filter(t => t.category_id === id).length;
-  const cats = [...S.d.categories].sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-  $('#catList').innerHTML = cats.map(c => `<div class="spread line"><span>${esc(c.name)} <span class="chip ${c.type === 'income' ? '' : 'bad'}">${c.type === 'income' ? 'masuk' : 'keluar'}</span> ${syncChip(c)}</span><span class="row none" style="gap:6px"><span class="muted small">${used(c.id)} trx</span><button class="sm none dan" data-del-cat="${esc(c.id)}" aria-label="Hapus kategori ${esc(c.name)}">✕</button></span></div>`).join('') || '<div class="empty">Belum ada kategori.</div>';
+  renderCats();
 
   const lb = $('#legacyBox');
   lb.hidden = !S.legacy || S.legacyDone;
   if (S.legacy && !S.legacyDone) lb.innerHTML = `Ditemukan data Dompet Offline versi lama: ${S.legacy.tx.length} transaksi, ${S.legacy.acc.length} akun. <div class="row" style="margin-top:8px"><button class="sm pri none" id="legacyImport">Impor ke akun ini</button><button class="sm none" id="legacyDismiss">Abaikan</button></div>`;
   renderScan();
+}
+// Kategori: tab per jenis, chip ringkas, yang paling sering dipakai di depan, maks. 12 lalu "Tampilkan semua".
+const CAT_LIMIT = 12;
+function renderCats() {
+  const tab = S.catTab || 'expense', q = ($('#catSearch').value || '').trim().toLowerCase();
+  const used = new Map();
+  for (const t of S.d.transactions) if (t.category_id) used.set(t.category_id, (used.get(t.category_id) || 0) + 1);
+  const byType = ty => S.d.categories.filter(c => c.type === ty);
+  const exp = byType('expense'), inc = byType('income');
+  $('#catCntExp').textContent = exp.length; $('#catCntInc').textContent = inc.length;
+  $('#catTotal').textContent = `${exp.length + inc.length} kategori`;
+  $$('[data-cat-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.catTab === tab)));
+  const all = (tab === 'income' ? inc : exp).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0) || a.name.localeCompare(b.name, 'id'));
+  $('#catSearch').hidden = all.length <= 8 && !q;
+  const list = q ? all.filter(c => c.name.toLowerCase().includes(q)) : all;
+  const show = q || S.catAll ? list : list.slice(0, CAT_LIMIT);
+  $('#catList').innerHTML = show.map(c => {
+    const n = used.get(c.id) || 0;
+    return `<span class="catchip ${tab === 'income' ? 'inc' : 'exp'}" title="${esc(c.name)} · ${n} transaksi"><span class="nm">${esc(c.name)}</span>`
+      + `<span class="n" aria-label="${n} transaksi">${n}</span>${syncChip(c)}`
+      + `<button type="button" class="x" data-del-cat="${esc(c.id)}" aria-label="Hapus kategori ${esc(c.name)}">✕</button></span>`;
+  }).join('') || `<div class="empty">${q ? 'Tidak ada kategori yang cocok.' : 'Belum ada kategori di sini.'}</div>`;
+  const more = $('#catMore'), hidden = list.length - show.length;
+  more.hidden = !!q || list.length <= CAT_LIMIT;
+  more.textContent = S.catAll ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${hidden} lagi)`;
+  if (document.activeElement !== $('#catType')) $('#catType').value = tab;
 }
 const summ = r => (r ? [r.name, r.party, r.amount != null ? rp(r.amount) : null, r.date, r.type].filter(Boolean).join(' · ') : '—');
 
@@ -793,6 +817,8 @@ document.addEventListener('click', async e => {
   else if (ds.keepMine) { if (!b._busy) await track(b, Sync.keepMine(ds.keepMine).then(reload)); }
   else if (ds.useServer) { if (await ask('Buang perubahan dari perangkat ini untuk data tersebut?', 'Buang')) await track(b, Sync.useServer(ds.useServer).then(reload)); }
   else if (ds.authTab) authTab(ds.authTab);
+  else if (ds.catTab) { S.catTab = ds.catTab; S.catAll = false; $('#catSearch').value = ''; renderCats(); }
+  else if (b.id === 'catMore') { S.catAll = !S.catAll; renderCats(); }
   else if (b.id === 'legacyImport') { if (b._busy) return; await track(b, (async () => { if (await importLegacy(S.legacy)) { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); } })()); }
   else if (b.id === 'legacyDismiss') { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); }
 });
@@ -817,12 +843,14 @@ $('#pForm').addEventListener('submit', withLoading(async e => {
   await Repo.save('profiles', { ...clean(S.d.profile || { id: S.user.id }), display_name: $('#pName').value.trim() || null, timezone: $('#pTz').value });
   $('#pName').blur(); toast('Profil tersimpan'); if (syncOn()) Sync.schedule(); await reload();
 }));
+$('#catSearch').addEventListener('input', debounce(renderCats, 120));
 $('#catForm').addEventListener('submit', withLoading(async e => {
   e.preventDefault();
   const name = $('#catName').value.trim(), type = $('#catType').value;
   if (!name) return;
   if (S.d.categories.some(c => c.type === type && c.name.toLowerCase() === name.toLowerCase())) { toast('Kategori sudah ada.'); return; }
   await Repo.save('categories', { id: uuid(), name, type, icon: null, is_default: false });
+  S.catTab = type;
   $('#catName').value = ''; if (syncOn()) Sync.schedule(); await reload();
 }));
 $('#syncBtn').addEventListener('click', () => { if (!syncOn()) { go('set'); return; } if (!navigator.onLine) { toast('Offline — sinkronisasi berjalan otomatis saat online.'); return; } Sync.syncNow(); });

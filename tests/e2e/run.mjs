@@ -335,6 +335,26 @@ if (MODE === 'local') {
   }
   await page.evaluate(() => document.querySelector('header [data-go="set"]').click()); await new Promise(r => setTimeout(r, 400));
   await (await page.$('#v-set .credit')).screenshot({ path: join(HERE, 'credit.png') });
+  await step('kategori: tab, maks 12 chip + tampilkan semua, cari', async () => {
+    await page.evaluate(() => document.querySelector('header [data-go="set"]').click());
+    await page.waitForSelector('#catForm', { visible: true });
+    const names = ['Beli ikan', 'Cicilan indodana', 'Claude', 'Donasi & Sedekah', 'Kuota internet', 'Listrik', 'Air PDAM', 'Bensin', 'Parkir', 'Kopi', 'Laundry', 'Pulsa', 'Skincare', 'Langganan musik', 'Hadiah'];
+    for (const n of names) {
+      await page.evaluate(n => { document.querySelector('#catName').value = n; document.querySelector('#catType').value = 'expense'; document.querySelector('#catForm').requestSubmit(); }, n);
+      await wait(n => [...document.querySelectorAll('#catList .nm')].some(e => e.textContent === n) || !document.querySelector('#catMore').hidden, n);
+    }
+    const st = await page.evaluate(() => ({ chips: document.querySelectorAll('#catList .catchip').length, more: !document.querySelector('#catMore').hidden, search: !document.querySelector('#catSearch').hidden }));
+    assert(st.chips === 12 && st.more && st.search, JSON.stringify(st));
+    const card = await page.evaluateHandle(() => document.querySelector('#catList').closest('.card'));
+    await card.screenshot({ path: join(HERE, 'categories.png') });
+    await click('#catMore');
+    assert(await page.$$eval('#catList .catchip', e => e.length) > 12, 'tampilkan semua tidak menambah');
+    await type('#catSearch', 'kopi');
+    await wait(() => document.querySelectorAll('#catList .catchip').length === 1);
+    await page.$eval('#catSearch', e => { e.value = ''; e.dispatchEvent(new Event('input')); });
+    await click('[data-cat-tab="income"]');
+    await wait(() => [...document.querySelectorAll('#catList .catchip')].every(e => e.classList.contains('inc')));
+  });
   await step('PWA: ikon manifest termuat & banner pasang muncul otomatis', async () => {
     const icons = await page.evaluate(async () => {
       const m = await (await fetch('manifest.json')).json();
