@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.*
+*.local
+supabase/.temp/
+tests/e2e/*.png
+!tests/e2e/receipt.png

@@ -1,0 +1,17 @@
+{
+  "name": "personal-finance",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Personal Finance — static PWA (HTML/CSS/Vanilla JS) dengan Supabase, offline-first, OCR + AI.",
+  "type": "module",
+  "scripts": {
+    "serve": "npx --yes serve -l 3000 .",
+    "test": "node --test tests/",
+    "test:sql": "node --test tests/sql.test.mjs",
+    "test:e2e": "node tests/e2e/run.mjs sync && node tests/e2e/run.mjs local"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

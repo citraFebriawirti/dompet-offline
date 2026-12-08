@@ -3,200 +3,331 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dompet Offline</title>
-<meta name="claude:search" content="Aplikasi pencatat keuangan pribadi yang bekerja offline dan menyimpan data di perangkat. Pengguna mencatat pemasukan dan pengeluaran per akun bank atau e-wallet, lalu memindai screenshot bukti transfer agar nominal, tanggal dan penerima terisi otomatis lewat OCR. Ada ringkasan saldo, laporan per kategori, dan cadangan data. Mirip aplikasi money manager atau buku kas.">
+<title>Personal Finance</title>
+<meta name="description" content="Aplikasi keuangan pribadi offline-first: catat pemasukan, pengeluaran, transfer antar-dompet, anggaran, laporan, dan scan bukti transaksi.">
 <meta name="theme-color" content="#0d7680">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>
-/* VOICE: tenang dan rapi, seperti buku kas yang tertib.
-   IDEA: buku kas / struk — angka besar, garis tipis, kategori sebagai bar.
-   PICTURE: kartu saldo besar di atas, struk hasil scan sebagai kertas putih.
-   COLOUR and TYPE: teal #0d7680 (uang masuk), claret #990f3d (uang keluar), tinta #1a1817, dasar #fff4f0; huruf sistem agar tetap offline.
-   LAYOUT: satu kolom 720px, navigasi bawah di HP, tab atas di layar lebar. */
-:root{color-scheme:light dark;--bg:light-dark(#fff4f0,#1c1512);--card:light-dark(#fff,#2a201c);--ink:light-dark(#1a1817,#f4ece8);--mute:light-dark(#6b625e,#b5a9a3);--line:light-dark(#ecdcd5,#3d302b);--in:light-dark(#0d7680,#3fb6bf);--out:light-dark(#990f3d,#ff7a9c);--tint:light-dark(#e2f1f1,#173235)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:84px}
-h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}h2{font-size:22px}
-.wrap{max-width:720px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-.muted{color:var(--mute);font-size:14px}.in{color:var(--in)}.out{color:var(--out)}
-.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-button.pri,.btn.pri{background:var(--in);border-color:var(--in);color:#fff;font-weight:600}
-button.dan{color:var(--out)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-within{outline:3px solid var(--in);outline-offset:2px}
-input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body>
+<body class="noNav">
 
-<style>
-.top{background:var(--in);color:#fff}
-.top .wrap{padding-bottom:22px}
-.top h1{font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
-.bal{font-size:clamp(34px,9vw,48px);font-weight:800;margin:14px 0 2px;letter-spacing:-.02em}
-.top .muted{color:#d6eeee}
-.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-.sum div{background:rgba(255,255,255,.13);border-radius:12px;padding:10px 12px}
-.sum b{display:block;font-size:19px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center}
-nav button{flex:1;max-width:144px;border:0;border-radius:0;flex-direction:column;gap:2px;font-size:12px;min-height:64px;color:var(--mute);background:none}
-nav button svg{width:22px;height:22px}
-nav button[aria-current=true]{color:var(--in);font-weight:700}
-nav .scan{color:#fff}nav .scan span.dot{background:var(--in);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;margin-top:-18px;box-shadow:0 4px 12px rgba(13,118,128,.4)}
-</style>
+<div class="offbar" id="offbar" hidden>Kamu sedang offline. Perubahan disimpan di perangkat dan akan disinkronkan saat online.</div>
+
+<!-- ================= AUTH ================= -->
+<section class="view" id="v-auth">
+  <div class="wrap authbox">
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6l10-3 1 3"/></svg><h1>Personal Finance</h1></div>
+    <div class="card">
+      <div id="authNotConfigured" hidden>
+        <h2>Supabase belum dikonfigurasi</h2>
+        <p class="muted">Isi <code>supabaseUrl</code> dan <code>supabaseAnonKey</code> di <code>assets/js/config.js</code> untuk mengaktifkan akun, sinkronisasi, dan AI. Sementara itu kamu bisa memakai mode lokal: data hanya tersimpan di perangkat ini.</p>
+        <button class="pri" id="btnLocalMode" style="width:100%">Gunakan mode lokal</button>
+      </div>
+      <div id="authForms">
+        <div class="tabs" role="group" aria-label="Masuk atau daftar">
+          <button type="button" data-auth-tab="login" aria-pressed="true">Masuk</button>
+          <button type="button" data-auth-tab="register" aria-pressed="false">Daftar</button>
+        </div>
+        <form id="fLogin" autocomplete="on">
+          <label for="liEmail">Email</label><input id="liEmail" type="email" autocomplete="email" required>
+          <label for="liPass">Password</label><input id="liPass" type="password" autocomplete="current-password" required>
+          <button class="pri" type="submit" style="width:100%;margin-top:16px">Masuk</button>
+          <div style="text-align:center;margin-top:8px"><button type="button" class="link" data-auth-tab="forgot">Lupa password?</button></div>
+        </form>
+        <form id="fRegister" hidden autocomplete="on">
+          <label for="reName">Nama panggilan</label><input id="reName" autocomplete="nickname" maxlength="80">
+          <label for="reEmail">Email</label><input id="reEmail" type="email" autocomplete="email" required>
+          <label for="rePass">Password (min. 8 karakter)</label><input id="rePass" type="password" autocomplete="new-password" minlength="8" required>
+          <button class="pri" type="submit" style="width:100%;margin-top:16px">Buat akun</button>
+        </form>
+        <form id="fForgot" hidden>
+          <p class="muted" style="margin-top:0">Masukkan email akun. Kami kirimkan tautan untuk membuat password baru.</p>
+          <label for="fgEmail">Email</label><input id="fgEmail" type="email" autocomplete="email" required>
+          <button class="pri" type="submit" style="width:100%;margin-top:16px">Kirim tautan reset</button>
+          <div style="text-align:center;margin-top:8px"><button type="button" class="link" data-auth-tab="login">Kembali ke login</button></div>
+        </form>
+        <form id="fNewPass" hidden>
+          <h2>Buat password baru</h2>
+          <label for="npPass">Password baru (min. 8 karakter)</label><input id="npPass" type="password" autocomplete="new-password" minlength="8" required>
+          <button class="pri" type="submit" style="width:100%;margin-top:16px">Simpan password</button>
+        </form>
+        <div class="err" id="authErr" role="alert"></div>
+        <div class="note" id="authMsg" hidden></div>
+        <p class="muted small" style="margin-bottom:0">Login dan pendaftaran memerlukan internet. Setelah login pertama, aplikasi tetap bisa dipakai offline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ONBOARDING ================= -->
+<section class="view" id="v-onboard">
+  <div class="wrap authbox">
+    <form class="card" id="fOnboard">
+      <h2>Selamat datang 👋</h2>
+      <p class="muted">Siapkan akunmu dalam satu langkah. Semua bisa diubah nanti.</p>
+      <label for="obName">Nama panggilan</label><input id="obName" maxlength="80">
+      <div class="grid2">
+        <div><label for="obCurrency">Mata uang</label><select id="obCurrency"><option value="IDR">IDR — Rupiah</option></select></div>
+        <div><label for="obTz">Zona waktu</label><select id="obTz"></select></div>
+      </div>
+      <div id="obWallet">
+        <h3 style="margin-top:18px">Dompet pertama</h3>
+        <div class="grid2">
+          <div><label for="obWName">Nama</label><input id="obWName" value="Tunai" maxlength="60" required></div>
+          <div><label for="obWType">Jenis</label><select id="obWType" data-wallet-types></select></div>
+        </div>
+        <label for="obWOpen">Saldo awal (Rp)</label><input id="obWOpen" inputmode="numeric" data-money placeholder="0">
+        <p class="muted small">Saldo awal adalah nilai pembuka, bukan pemasukan.</p>
+      </div>
+      <button class="pri" type="submit" style="width:100%;margin-top:16px">Mulai</button>
+    </form>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
 <header class="top"><div class="wrap">
-  <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6l10-3 1 3"/></svg>Dompet Offline</h1>
-  <div class="muted" id="hdrNote">Total saldo semua akun</div>
-  <div class="bal num" id="hdrBal">Rp0</div>
+  <div class="spread">
+    <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6l10-3 1 3"/></svg>Personal Finance</h1>
+    <div class="row" style="flex:none;gap:6px">
+      <button class="syncbtn none" id="syncBtn" title="Status sinkronisasi — ketuk untuk sinkron sekarang"><span class="dot" id="syncDot"></span><span id="syncTxt">Lokal</span></button>
+      <button class="none" data-go="set" aria-label="Pengaturan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </div>
+  <div class="muted" id="hdrNote">Total saldo semua dompet</div>
+  <div class="balrow">
+    <div class="bal num" id="hdrBal">Rp0</div>
+    <div class="spark"><div id="hdrSpark"></div><div class="muted small" id="hdrTrend"></div></div>
+  </div>
   <div class="sum">
     <div><span class="muted">Masuk bulan ini</span><b class="num" id="hdrIn">Rp0</b></div>
     <div><span class="muted">Keluar bulan ini</span><b class="num" id="hdrOut">Rp0</b></div>
   </div>
 </div></header>
 
-<style>
-.view{display:none}.view.on{display:block}
-.acc{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
-.acc .card{flex:0 0 160px;scroll-snap-align:start;margin:0}
-.acc b{display:block;font-size:17px;margin-top:4px}
-.tx{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;border-radius:0;min-height:60px}
-.tx:first-child{border-top:0}
-.tx .ic{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--tint);color:var(--in)}
-.tx .ic.o{background:light-dark(#fbe6ec,#3a1d26);color:var(--out)}
-.tx .t{flex:1}.tx .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.day{font-size:13px;color:var(--mute);margin:14px 0 2px;font-weight:600}
-.empty{text-align:center;padding:28px 10px;color:var(--mute)}
-.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--out)}
-.cat{padding:8px 0}
-</style>
 <main class="wrap">
 
-<section class="view on" id="v-home">
+<!-- Beranda -->
+<section class="view" id="v-home">
   <div class="row" style="margin-bottom:14px">
-    <button class="pri" data-go="scan">Scan bukti bayar</button>
-    <button data-new>+ Catat manual</button>
+    <button class="pri" data-go="scan">Scan bukti</button>
+    <button data-new="expense">+ Catat</button>
+    <button data-new-transfer>⇄ Transfer</button>
   </div>
-  <h2 style="margin:6px 0 10px">Akun</h2>
+  <div id="homeAlerts"></div>
+  <div class="spread" style="margin:6px 0 10px"><h2>Dompet</h2><button class="sm none" data-go="wallets">Kelola</button></div>
   <div class="acc" id="accList"></div>
-  <div class="card" style="margin-top:14px"><div class="row"><h2>Transaksi terakhir</h2><button style="flex:none" data-go="tx">Semua</button></div><div id="recent"></div></div>
+  <div class="card" style="margin-top:14px"><div class="spread"><h2>Arus kas 6 bulan</h2><button class="sm none" data-go="report">Laporan</button></div><div id="homeFlow"></div></div>
+  <div class="card" style="margin-top:14px"><div class="spread"><h2>Aktivitas terakhir</h2><button class="sm none" data-go="tx">Semua</button></div><div id="recent"></div></div>
 </section>
 
+<!-- Transaksi -->
 <section class="view" id="v-tx">
   <div class="card">
-    <input id="q" type="search" placeholder="Cari penerima, catatan, no. ref…">
+    <input id="q" type="search" placeholder="Cari penerima, catatan, no. ref…" aria-label="Cari transaksi">
     <div class="row" style="margin-top:10px">
       <input id="fMonth" type="month" aria-label="Bulan">
-      <select id="fType" aria-label="Jenis"><option value="">Semua jenis</option><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select>
-      <select id="fAcc" aria-label="Akun"></select>
+      <select id="fType" aria-label="Jenis"><option value="">Semua jenis</option><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option><option value="transfer">Transfer</option></select>
+      <select id="fWallet" aria-label="Dompet"></select>
     </div>
   </div>
   <div class="card" id="txList"></div>
 </section>
 
-<style>
-.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;background:var(--card)}
-.drop:hover{border-color:var(--in)}
-.drop input{position:absolute;opacity:0;width:1px;height:1px}
-.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;width:0;background:var(--in);transition:width .2s}
-.shot{max-width:100%;max-height:320px;border-radius:10px;border:1px solid var(--line);display:block;margin:0 auto}
-details pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:8px;max-height:220px;overflow:auto}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.seg button[aria-pressed=true].i{background:var(--in);color:#fff;border-color:var(--in)}
-.seg button[aria-pressed=true].o{background:var(--out);color:#fff;border-color:var(--out)}
-.warn{background:light-dark(#fff3cd,#3b3216);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
-</style>
+<!-- Form transaksi (juga dipakai untuk review hasil scan) -->
+<section class="view" id="v-form">
+  <form class="card" id="txForm" autocomplete="off" novalidate>
+    <div class="spread"><h2 id="formTitle">Catat transaksi</h2><button type="button" class="none" data-back>Kembali</button></div>
+    <div id="formSync"></div>
+    <div id="scanInfo" hidden></div>
+    <img class="shot" id="fImg" alt="Bukti transaksi" hidden>
+    <details id="ocrBox" hidden><summary class="muted" style="cursor:pointer;margin-top:8px">Lihat teks hasil OCR lokal</summary><pre id="ocrTxt"></pre></details>
+    <div id="dupWarn" class="warn" hidden></div>
+    <label>Jenis</label>
+    <div class="seg"><button type="button" class="o" data-type="expense" aria-pressed="true">Pengeluaran</button><button type="button" class="i" data-type="income" aria-pressed="false">Pemasukan</button></div>
+    <div class="grid2">
+      <div><label for="amount">Nominal (Rp)<span class="src" data-src="amount"></span></label><input id="amount" inputmode="numeric" data-money placeholder="0"></div>
+      <div id="feeWrap"><label for="fee">Biaya admin<span class="src" data-src="fee"></span></label><input id="fee" inputmode="numeric" data-money placeholder="0"></div>
+      <div><label for="date">Tanggal<span class="src" data-src="date"></span></label><input id="date" type="date"></div>
+      <div><label for="time">Jam<span class="src" data-src="time"></span></label><input id="time" type="time"></div>
+      <div><label for="wallet">Dompet<span class="src" data-src="wallet"></span></label><select id="wallet"></select></div>
+      <div><label for="category">Kategori<span class="src" data-src="category"></span></label><select id="category"></select></div>
+    </div>
+    <label for="party">Penerima / pengirim / merchant<span class="src" data-src="party"></span></label><input id="party" maxlength="120">
+    <label for="note">Catatan<span class="src" data-src="note"></span></label><input id="note" maxlength="500">
+    <label for="ref">No. referensi<span class="src" data-src="ref"></span></label><input id="ref" maxlength="80">
+    <div class="err" id="formErr" role="alert"></div>
+    <div class="row" style="margin-top:16px"><button class="pri" type="submit" id="saveBtn">Simpan</button><button type="button" class="dan" id="delBtn" hidden>Hapus</button></div>
+  </form>
+</section>
+
+<!-- Form transfer -->
+<section class="view" id="v-transfer">
+  <form class="card" id="trForm" autocomplete="off" novalidate>
+    <div class="spread"><h2 id="trTitle">Transfer antar-dompet</h2><button type="button" class="none" data-back>Kembali</button></div>
+    <div id="trSync"></div>
+    <p class="muted">Transfer memindahkan uang antar-dompet milikmu. Tidak dihitung sebagai pemasukan atau pengeluaran.</p>
+    <div class="grid2">
+      <div><label for="trFrom">Dari</label><select id="trFrom"></select></div>
+      <div><label for="trTo">Ke</label><select id="trTo"></select></div>
+      <div><label for="trAmount">Nominal (Rp)</label><input id="trAmount" inputmode="numeric" data-money placeholder="0"></div>
+      <div><label for="trDate">Tanggal</label><input id="trDate" type="date"></div>
+      <div><label for="trTime">Jam</label><input id="trTime" type="time"></div>
+    </div>
+    <label for="trNote">Catatan</label><input id="trNote" maxlength="500">
+    <p class="muted small">Biaya admin transfer? Catat terpisah sebagai pengeluaran.</p>
+    <div class="err" id="trErr" role="alert"></div>
+    <div class="row" style="margin-top:16px"><button class="pri" type="submit">Simpan transfer</button><button type="button" class="dan" id="trDel" hidden>Hapus</button></div>
+  </form>
+</section>
+
+<!-- Scan -->
 <section class="view" id="v-scan">
   <div class="card">
-    <h2>Scan bukti pembayaran</h2>
-    <p class="muted">Pilih screenshot atau foto bukti transfer dari m-banking (BCA, Mandiri, BRI, BNI, BSI, dll.) atau e-wallet (GoPay, OVO, DANA, ShopeePay). Teks dibaca langsung di perangkat — tidak ada data yang dikirim ke internet.</p>
-    <label class="drop" id="drop"><input type="file" id="file" accept="image/*"><b>Ketuk untuk pilih gambar</b><br><span class="muted">atau seret gambar ke sini</span></label>
+    <h2>Scan bukti transaksi</h2>
+    <p class="muted">Struk belanja, bukti transfer m-banking, pembayaran e-wallet, invoice/nota. Teks dibaca dulu di perangkat (bisa offline); saat online, gambar diunggah ke penyimpanan privat dan dianalisis AI. Hasilnya selalu berupa <b>draft</b> yang kamu periksa sebelum disimpan.</p>
+    <label class="drop" id="drop"><input type="file" id="file" accept="image/*"><b>Ketuk untuk ambil foto / pilih gambar</b><br><span class="muted">atau seret gambar ke sini, atau tempel (Ctrl+V)</span></label>
     <div id="scanState" hidden>
       <div class="prog"><i id="progBar"></i></div>
       <div class="muted" id="progTxt">Menyiapkan…</div>
     </div>
+    <div class="spread" style="margin-top:12px"><span class="muted small" id="ocrStatus">OCR lokal: belum dimuat</span><button class="sm none" id="ocrWarm">Siapkan OCR offline</button></div>
   </div>
+  <div class="card"><h2 style="margin-bottom:6px">Draft scan</h2><div id="draftList"></div></div>
 </section>
 
-<section class="view" id="v-form">
-  <form class="card" id="form" autocomplete="off">
-    <div class="row"><h2 id="formTitle">Catat transaksi</h2><button type="button" style="flex:none" data-back>Batal</button></div>
-    <img class="shot" id="fImg" alt="Bukti pembayaran" hidden style="margin-top:12px">
-    <details id="ocrBox" hidden><summary class="muted" style="cursor:pointer;margin-top:8px">Lihat teks hasil scan</summary><pre id="ocrTxt"></pre></details>
-    <div id="dupWarn" class="warn" hidden></div>
-    <label>Jenis</label>
-    <div class="seg"><button type="button" class="o" data-type="out" aria-pressed="true">Pengeluaran</button><button type="button" class="i" data-type="in" aria-pressed="false">Pemasukan</button></div>
+<!-- Dompet -->
+<section class="view" id="v-wallets">
+  <div class="card">
+    <div class="spread"><h2>Dompet &amp; rekening</h2><button class="sm none" data-back>Kembali</button></div>
+    <p class="muted">Saldo = saldo awal + pemasukan − pengeluaran + transfer masuk − transfer keluar.</p>
+    <div id="walletList"></div>
+  </div>
+  <form class="card" id="wForm" autocomplete="off">
+    <h2 id="wTitle">Tambah dompet</h2>
     <div class="grid2">
-      <div><label for="amount">Nominal (Rp)</label><input id="amount" inputmode="numeric" required placeholder="0"></div>
-      <div><label for="fee">Biaya admin</label><input id="fee" inputmode="numeric" placeholder="0"></div>
-      <div><label for="date">Tanggal</label><input id="date" type="date" required></div>
-      <div><label for="time">Jam</label><input id="time" type="time"></div>
-      <div><label for="account">Akun</label><select id="account"></select></div>
-      <div><label for="category">Kategori</label><select id="category"></select></div>
+      <div><label for="wName">Nama</label><input id="wName" maxlength="60" required placeholder="mis. BCA, GoPay"></div>
+      <div><label for="wType">Jenis</label><select id="wType" data-wallet-types></select></div>
+      <div><label for="wOpen">Saldo awal (Rp)</label><input id="wOpen" inputmode="numeric" data-money placeholder="0"></div>
+      <div><label for="wCur">Mata uang</label><select id="wCur"><option>IDR</option></select></div>
     </div>
-    <label for="party">Penerima / pengirim / merchant</label><input id="party">
-    <label for="note">Catatan</label><input id="note">
-    <label for="ref">No. referensi</label><input id="ref">
-    <div class="row" style="margin-top:16px"><button class="pri" type="submit">Simpan</button><button type="button" class="dan" id="delBtn" hidden>Hapus</button></div>
+    <label class="check" id="wArchWrap" hidden><input type="checkbox" id="wArch"> Arsipkan (sembunyikan dari pilihan)</label>
+    <div class="err" id="wErr" role="alert"></div>
+    <div class="row" style="margin-top:14px"><button class="pri" type="submit">Simpan dompet</button><button type="button" id="wCancel" hidden>Batal</button><button type="button" class="dan" id="wDel" hidden>Hapus</button></div>
   </form>
 </section>
 
+<!-- Anggaran -->
+<section class="view" id="v-budgets">
+  <div class="card">
+    <div class="spread"><h2>Anggaran</h2><input id="bMonth" type="month" aria-label="Bulan anggaran" style="flex:0 1 180px"></div>
+    <p class="muted">Hanya pengeluaran yang dihitung. Transfer tidak termasuk.</p>
+    <div id="budgetList"></div>
+    <button class="pri" id="bNew" style="width:100%;margin-top:10px">+ Buat anggaran</button>
+  </div>
+  <form class="card" id="bForm" hidden autocomplete="off">
+    <div class="spread"><h2 id="bTitle">Anggaran baru</h2><button type="button" class="none sm" id="bCancel">Batal</button></div>
+    <label for="bName">Nama</label><input id="bName" maxlength="60" required placeholder="mis. Belanja bulanan">
+    <div class="grid2">
+      <div><label for="bStart">Mulai</label><input id="bStart" type="date" required></div>
+      <div><label for="bEnd">Selesai</label><input id="bEnd" type="date" required></div>
+      <div><label for="bTotal">Batas total (opsional)</label><input id="bTotal" inputmode="numeric" data-money placeholder="0"></div>
+      <div><label for="bThr">Peringatan pada (%)</label><input id="bThr" type="number" min="1" max="100" value="80"></div>
+    </div>
+    <h3 style="margin-top:14px">Batas per kategori</h3>
+    <div id="bItems"></div>
+    <button type="button" class="sm" id="bAddItem" style="margin-top:8px">+ Kategori</button>
+    <div class="err" id="bErr" role="alert"></div>
+    <div class="row" style="margin-top:14px"><button class="pri" type="submit">Simpan anggaran</button><button type="button" class="dan" id="bDel" hidden>Hapus</button></div>
+  </form>
+</section>
+
+<!-- Laporan -->
 <section class="view" id="v-report">
   <div class="card">
-    <div class="row"><h2>Laporan bulanan</h2><input id="rMonth" type="month" aria-label="Bulan laporan" style="flex:0 1 180px"></div>
+    <div class="row">
+      <select id="rKind" aria-label="Periode"><option value="day">Harian</option><option value="week">Mingguan</option><option value="month" selected>Bulanan</option><option value="year">Tahunan</option></select>
+      <input id="rDate" type="date" aria-label="Tanggal acuan">
+    </div>
+    <div class="muted small" id="rRange" style="margin-top:8px"></div>
+    <div class="warn" id="rStale" hidden></div>
     <div class="grid2" style="margin-top:12px">
-      <div><div class="muted">Pemasukan</div><b class="num in" id="rIn" style="font-size:22px"></b></div>
-      <div><div class="muted">Pengeluaran</div><b class="num out" id="rOut" style="font-size:22px"></b></div>
+      <div><div class="muted">Pemasukan</div><b class="num in" id="rIn" style="font-size:22px"></b><div class="muted small" id="rInCmp"></div></div>
+      <div><div class="muted">Pengeluaran</div><b class="num out" id="rOut" style="font-size:22px"></b><div class="muted small" id="rOutCmp"></div></div>
     </div>
     <div class="muted" id="rNet" style="margin-top:6px"></div>
   </div>
+  <div class="card"><h2 style="margin-bottom:2px">Tren saldo</h2><div class="muted small" id="rBalNote"></div><div id="rBalChart"></div></div>
+  <div class="card"><h2 style="margin-bottom:2px">Pemasukan vs pengeluaran</h2><div class="muted small" id="rFlowNote"></div><div id="rFlowChart"></div></div>
   <div class="card"><h2 style="margin-bottom:6px">Pengeluaran per kategori</h2><div id="rCats"></div></div>
-  <div class="card"><h2 style="margin-bottom:6px">Per akun</h2><div id="rAcc"></div></div>
+  <div class="card"><h2 style="margin-bottom:6px">Per dompet</h2><div id="rWallets"></div></div>
+  <div class="card"><h2 style="margin-bottom:6px">Riwayat transfer</h2><div id="rTransfers"></div></div>
 </section>
 
+<!-- Pengaturan -->
 <section class="view" id="v-set">
   <div class="card">
-    <h2>Akun &amp; saldo awal</h2>
-    <p class="muted">Saldo akun = saldo awal + pemasukan − pengeluaran.</p>
-    <div id="accEdit"></div>
-    <div class="row" style="margin-top:10px"><input id="newAcc" placeholder="Nama akun baru, mis. Jenius"><button style="flex:none" id="addAcc">Tambah akun</button></div>
+    <h2>Akun</h2>
+    <p class="muted" id="setAccount" style="margin-bottom:0"></p>
+    <form id="pForm" autocomplete="off">
+      <div class="grid2">
+        <div><label for="pName">Nama panggilan</label><input id="pName" maxlength="80"></div>
+        <div><label for="pTz">Zona waktu</label><select id="pTz"></select></div>
+      </div>
+      <button type="submit" style="margin-top:12px">Simpan profil</button>
+    </form>
   </div>
   <div class="card">
-    <h2>Cadangan data</h2>
-    <p class="muted">Semua data hanya ada di perangkat ini. Simpan cadangan secara berkala.</p>
-    <div class="row"><button id="expJson">Unduh cadangan (.json)</button><button id="expCsv">Unduh CSV</button></div>
-    <label class="btn" style="margin-top:10px;width:100%">Pulihkan dari cadangan<input type="file" id="impJson" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label>
-    <textarea id="expOut" rows="4" hidden readonly style="margin-top:10px"></textarea>
-    <div class="row" style="margin-top:10px"><button class="dan" id="wipe">Hapus semua data</button></div>
+    <div class="spread"><h2>Sinkronisasi</h2><button class="sm none pri" id="syncNow">Sinkron sekarang</button></div>
+    <div id="syncPanel" class="muted" style="margin-top:8px"></div>
+    <div id="issueList"></div>
   </div>
+  <div class="card">
+    <h2>Kategori</h2>
+    <div id="catList"></div>
+    <form class="row" id="catForm" style="margin-top:10px">
+      <input id="catName" placeholder="Nama kategori baru" maxlength="60" required>
+      <select id="catType" class="none" style="flex:0 1 150px"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+      <button class="none" type="submit">Tambah</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>OCR offline</h2>
+    <p class="muted">Mesin OCR (Tesseract.js) dan model bahasa Indonesia + Inggris disimpan di perangkat agar scan bisa dipakai tanpa internet.</p>
+    <div class="spread"><span id="ocrStatus2" class="muted small"></span><button class="sm none" id="ocrWarm2">Siapkan sekarang</button></div>
+  </div>
+  <div class="card">
+    <h2>Data</h2>
+    <div id="legacyBox" class="note" hidden></div>
+    <div class="row" style="margin-top:10px"><button id="expCsv">Unduh CSV</button><button id="expJson">Unduh cadangan (.json)</button></div>
+    <label class="btn" style="margin-top:10px;width:100%">Impor dari file cadangan<input type="file" id="impJson" accept=".json,application/json" style="position:absolute;opacity:0;width:1px"></label>
+  </div>
+  <div class="card">
+    <h2>Keluar</h2>
+    <label class="check"><input type="checkbox" id="wipeOnLogout" checked> Hapus data lokal dari perangkat ini saat keluar</label>
+    <p class="muted small">Disarankan untuk perangkat bersama. Data yang sudah tersinkron tetap aman di cloud.</p>
+    <button class="dan" id="logout" style="width:100%">Keluar</button>
+  </div>
+  <p class="muted small" style="text-align:center">Personal Finance · data finansialmu privat per akun.</p>
 </section>
 </main>
 
-<style>
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-.modal[hidden]{display:none}.modal .card{max-width:380px;width:100%}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:10;max-width:90vw}
-.toast[hidden]{display:none}
-</style>
-<div class="modal" id="modal" hidden><div class="card"><p id="mTxt" style="margin-top:0"></p><div class="row"><button id="mNo">Batal</button><button class="pri" id="mYes">Ya</button></div></div></div>
-<div class="toast" id="toast" hidden></div>
-
-<nav aria-label="Menu">
+<nav class="bottom" aria-label="Menu">
   <button data-go="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
   <button data-go="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Transaksi</button>
-  <button data-go="scan" class="scan"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></span><span style="color:var(--mute)">Scan</span></button>
+  <button data-go="scan" class="scan"><span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg></span><span style="color:var(--mute)">Scan</span></button>
+  <button data-go="budgets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/></svg>Anggaran</button>
   <button data-go="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Laporan</button>
-  <button data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Pengaturan</button>
 </nav>
+</div>
 
-<script src="parser.js"></script>
+<div class="modal" id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mTxt"><p id="mTxt" style="margin-top:0"></p><div class="row"><button id="mNo">Batal</button><button class="pri" id="mYes">Ya</button></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="assets/js/parser.js"></script>
 <script src="vendor/tesseract.min.js"></script>
-<script src="app.js"></script>
+<script type="module" src="assets/js/app.js"></script>
 </body>
 </html>
