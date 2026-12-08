@@ -1,1 +1,67 @@
-{"name":"Personal Finance","short_name":"Keuangan","description":"Keuangan pribadi offline-first dengan scan bukti transaksi.","start_url":"./","scope":"./","display":"standalone","background_color":"#fff4f0","theme_color":"#0d7680","lang":"id","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+ "name": "Rangkiang — Simpan Kini, Sejahtera Nanti",
+ "short_name": "Rangkiang",
+ "description": "Rangkiang: simbol penyimpanan, ketahanan, dan kecukupan. Catat keuangan pribadi offline-first, sinkron per akun, scan bukti transaksi.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f4f2fb",
+ "theme_color": "#0b8f99",
+ "lang": "id",
+ "icons": [
+  {
+   "src": "assets/icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "assets/icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "assets/icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ],
+ "id": "./",
+ "orientation": "portrait",
+ "categories": [
+  "finance",
+  "productivity"
+ ],
+ "shortcuts": [
+  {
+   "name": "Scan bukti",
+   "short_name": "Scan",
+   "url": "./#scan",
+   "icons": [
+    {
+     "src": "assets/icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Catat transaksi",
+   "short_name": "Catat",
+   "url": "./#catat",
+   "icons": [
+    {
+     "src": "assets/icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
+}

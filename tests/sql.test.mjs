@@ -28,7 +28,6 @@ create publication supabase_realtime;
 const GRANTS = `
 grant usage on schema public, auth, storage to authenticated;
 grant execute on function auth.uid() to authenticated;
-grant select, insert, update on all tables in schema public to authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
 `;
 
@@ -45,6 +44,20 @@ before(async () => {
   for (const f of readdirSync(MIG).filter(f => f.endsWith('.sql')).sort()) await db.exec(readFileSync(new URL(f, MIG), 'utf8'));
   await db.exec(GRANTS);
   await db.query(`insert into auth.users (id, email) values ($1, 'a@example.com'), ($2, 'b@example.com')`, [A, B]);
+});
+
+test('grant: authenticated hanya lewat migrasi, tanpa DELETE; anon tanpa akses', async () => {
+  const priv = async (role, t, p) => (await q(`select has_table_privilege($1, $2, $3) as ok`, [role, 'public.' + t, p]))[0].ok;
+  for (const t of ['profiles', 'wallets', 'categories', 'transactions', 'transfers', 'budgets', 'budget_items', 'attachments', 'scan_jobs', 'devices']) {
+    assert.equal(await priv('authenticated', t, 'SELECT'), true, t);
+    assert.equal(await priv('authenticated', t, 'INSERT'), true, t);
+    assert.equal(await priv('authenticated', t, 'UPDATE'), true, t);
+    assert.equal(await priv('authenticated', t, 'DELETE'), false, t);
+    assert.equal(await priv('anon', t, 'SELECT'), false, t);
+  }
+  assert.equal(await priv('authenticated', 'sync_operations', 'INSERT'), true);
+  assert.equal(await priv('authenticated', 'sync_operations', 'UPDATE'), false);
+  assert.equal(await priv('authenticated', 'audit_logs', 'INSERT'), false);
 });
 
 test('profil otomatis dibuat untuk user baru', async () => {

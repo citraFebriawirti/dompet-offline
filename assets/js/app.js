@@ -694,6 +694,12 @@ async function enter(user) {
   await reload();
   if (!S.d.profile?.onboarded) return showOnboarding();
   screen('app'); go('home');
+  // Pintasan dari ikon aplikasi (manifest shortcuts): #scan / #catat
+  const sc = location.hash.slice(1);
+  if (sc === 'scan' || sc === 'catat') {
+    history.replaceState(null, '', location.pathname);
+    if (sc === 'scan') go('scan'); else $('[data-new="expense"]')?.click();
+  }
 }
 
 function showOnboarding() {
@@ -822,6 +828,41 @@ for (const inp of document.querySelectorAll('input[type="password"]')) {
   inp.form?.addEventListener('submit', () => { if (inp.type === 'text') b.click(); });
   wrap.append(b);
 }
+// ---------- Pasang PWA (banner otomatis) ----------
+{
+  const KEY = 'pf-install-dismissed', DAYS = 7;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const snoozed = () => Date.now() - Number(localStorage.getItem(KEY) || 0) < DAYS * 864e5;
+  let deferred = null;
+  const bar = $('#installBar');
+  const show = (iosMode = false) => {
+    if (standalone() || snoozed()) return;
+    $('#installText').textContent = iosMode
+      ? 'Di Safari: ketuk tombol Bagikan (kotak dengan panah ↑), lalu pilih "Tambah ke Layar Utama".'
+      : 'Buka lebih cepat dari layar utama & tetap jalan offline.';
+    $('#installYes').hidden = iosMode;
+    bar.hidden = false;
+  };
+  const hide = () => { bar.hidden = true; };
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e;
+    $('#installCard').hidden = false;
+    setTimeout(() => show(false), 2500); // muncul otomatis sebentar setelah aplikasi terbuka
+  });
+  const install = async () => {
+    if (!deferred) return;
+    hide(); deferred.prompt();
+    const { outcome } = await deferred.userChoice.catch(() => ({ outcome: 'dismissed' }));
+    deferred = null; $('#installCard').hidden = true;
+    if (outcome !== 'accepted') localStorage.setItem(KEY, String(Date.now()));
+  };
+  $('#installYes').addEventListener('click', install);
+  $('#installBtn').addEventListener('click', install);
+  $('#installNo').addEventListener('click', () => { hide(); localStorage.setItem(KEY, String(Date.now())); });
+  addEventListener('appinstalled', () => { hide(); $('#installCard').hidden = true; toast('Rangkiang terpasang ✓ Buka dari layar utama.', 4000); });
+  if (ios && !standalone()) setTimeout(() => show(true), 2500); // iOS tidak punya beforeinstallprompt
+}
 ['#rKind', '#rDate'].forEach(s => $(s).addEventListener('input', renderReport));
 { let lastW = innerWidth; addEventListener('resize', debounce(() => { if (innerWidth !== lastW) { lastW = innerWidth; render(); } }, 200)); }
 $('#bMonth').addEventListener('input', renderBudgets);
@@ -879,6 +920,11 @@ $('#fNewPass').addEventListener('submit', e => { e.preventDefault(); authAction(
 }); });
 $('#btnLocalMode').addEventListener('click', async () => enter(Auth.useLocalMode()));
 $('#fOnboard').addEventListener('submit', submitOnboarding);
+// Lewati: pakai isian bawaan (dompet "Tunai", saldo Rp0) — semua bisa diubah nanti
+$('#obSkip').addEventListener('click', () => {
+  if (!$('#obWName').value.trim()) $('#obWName').value = 'Tunai';
+  $('#fOnboard').requestSubmit();
+});
 
 // Perubahan data & status sync -> render ulang
 Repo.onChange(() => { reloadSoon(); if (syncOn()) Sync.refreshStatus(); });

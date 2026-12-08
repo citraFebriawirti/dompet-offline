@@ -136,6 +136,14 @@ const localOnly = rec => Object.fromEntries(Object.entries(rec || {}).filter(([k
 
 async function push() {
   let transient = false;
+  // Perubahan yang dulu gagal karena izin server (mis. GRANT belum dipasang) dicoba ulang otomatis.
+  for (const op of await DB.all('outbox')) {
+    if (op.status === 'failed' && /permission denied/i.test(op.error || '')) {
+      op.status = 'pending'; op.error = null; await DB.put('outbox', op);
+      const store = storeOf(op.table), rec = await DB.get(store, op.record_id);
+      if (rec && rec._sync === 'failed') { rec._sync = 'pending'; delete rec._error; await DB.put(store, rec); }
+    }
+  }
   for (let round = 0; round < 50; round++) {
     const all = (await DB.all('outbox')).sort((a, b) => a.seq - b.seq);
     const blocked = new Set(all.filter(o => o.status !== 'pending').map(keyOf));
@@ -173,7 +181,8 @@ async function push() {
       if (r.status === 'ok') await acknowledge(op, r.record);
       else if (r.status === 'conflict') await markIssue(op, 'conflict', null, r.record);
       // 23503 (foreign key) bisa berarti wallet/kategori induknya belum tersinkron: coba lagi beberapa kali dulu.
-      else if (PERMANENT.test(r.code || '') && !(r.code === '23503' && op.attempts < 5)) await markIssue(op, 'failed', r.message);
+      // 42501 (permission denied) = pengaturan server, bukan data rusak: tetap antre & dicoba lagi.
+      else if (PERMANENT.test(r.code || '') && r.code !== '42501' && !(r.code === '23503' && op.attempts < 5)) await markIssue(op, 'failed', r.message);
       else { transient = true; op.error = r.message; await DB.put('outbox', op); }
     }
     emit([...touched]);

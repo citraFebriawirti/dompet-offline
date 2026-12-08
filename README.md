@@ -1,4 +1,7 @@
-# Personal Finance --- Static Web Application
+# Rangkiang --- Static Web Application
+
+> **Simpan Kini, Sejahtera Nanti.** Rangkiang (lumbung padi Minangkabau) — simbol penyimpanan, ketahanan, dan kecukupan.
+> (Sebelumnya bernama kerja "Personal Finance".)
 
 > Aplikasi pengelolaan keuangan pribadi untuk pengguna umum. Dibangun
 > menggunakan **HTML, CSS, dan Vanilla JavaScript**, menggunakan

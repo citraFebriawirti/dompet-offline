@@ -180,3 +180,47 @@ details pre{white-space:pre-wrap;font-size:13px;background:var(--glass-soft);bor
   background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--mute);display:grid;place-items:center}
 .pw .eye:hover{color:var(--ink);background:var(--line)}
 .pw .eye:focus-visible{outline:2px solid var(--c-line);outline-offset:1px}
+
+/* ---------- Kredit ---------- */
+.credit{text-align:center;margin:18px 0 6px}
+.credit p{margin:2px 0}
+.credit a{font-weight:700;text-decoration:none;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.credit a:hover{text-decoration:underline;text-decoration-color:var(--trf)}
+
+/* ---------- Petunjuk onboarding ---------- */
+.hint{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:12px 14px;border-radius:14px;font-size:13.5px;line-height:1.5;
+  background:var(--tint);border:1px solid var(--edge);color:var(--ink)}
+.hint>span{font-size:18px;line-height:1.2}
+label .opt{font-weight:400;color:var(--mute);opacity:.85}
+
+/* ---------- Merek: Rangkiang ---------- */
+.wordmark{text-transform:uppercase;letter-spacing:.14em;font-weight:800}
+.top h1 .wordmark{font-size:16px;letter-spacing:.08em}
+.top h1{min-width:0}
+.brand .wordmark{font-size:24px;line-height:1.1}
+.tagline{font-size:13.5px;color:var(--mute);font-style:italic;margin-top:3px}
+
+/* ---------- Banner pasang aplikasi ---------- */
+.install{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:20;width:min(560px,calc(100vw - 24px));
+  display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:20px;
+  background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow);
+  animation:installIn .35s ease-out}
+.install[hidden]{display:none}
+.install img{border-radius:12px;flex:none;box-shadow:0 4px 12px rgba(70,60,200,.25)}
+.install .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);line-height:1.4}
+.install .t b{font-size:15px;color:var(--ink)}
+.install .x{width:36px;min-height:36px;padding:0;flex:none}
+body.noNav .install{bottom:calc(20px + env(safe-area-inset-bottom))}
+@keyframes installIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.install{animation:none}}
+
+/* ---------- Keterangan merek ---------- */
+.brandintro{margin:-2px 0 18px}
+.brandintro p{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink)}
+.values{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.values li{font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:999px;color:var(--ink);
+  background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.values li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grad);margin-right:7px;vertical-align:1px}
+.top .hdrTag{font-size:12.5px;font-style:italic;color:rgba(255,255,255,.92);margin:2px 0 10px;position:relative;z-index:1}
+.top .hdrTag span{font-style:normal;opacity:.8}
+@media (max-width:480px){.top .hdrTag span{display:none}}

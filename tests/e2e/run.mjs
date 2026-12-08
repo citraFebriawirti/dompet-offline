@@ -25,8 +25,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
 create publication supabase_realtime;`);
 const mig = join(ROOT, 'supabase/migrations');
 for (const f of readdirSync(mig).sort()) await db.exec(readFileSync(join(mig, f), 'utf8'));
-await db.exec(`grant usage on schema public, auth, storage to authenticated; grant execute on function auth.uid() to authenticated;
-grant select, insert, update on all tables in schema public to authenticated;`);
+await db.exec(`grant usage on schema public, auth, storage to authenticated; grant execute on function auth.uid() to authenticated;`); // grant tabel HANYA dari migrasi
 await db.query(`insert into auth.users (id, email) values ($1, 'a@example.com')`, [A]);
 
 let lock = Promise.resolve();
@@ -39,7 +38,7 @@ const sql = async (q, p) => (await asUser(() => db.query(q, p))).rows;
 
 // ---------- server statis ----------
 const FAKE = readFileSync(join(HERE, 'fake-supabase.js'), 'utf8').replace('__UID__', A);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (MODE === 'sync' && p === '/vendor/supabase.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(FAKE); }
@@ -126,8 +125,14 @@ if (MODE === 'local') {
              { id: 'x2', type: 'in', amount: 40000, date: '2026-12-02', account: 'GoPay', category: 'Pemasukan Lain', party: 'Teman' }], 'tx');
       t.oncomplete = () => { r.result.close(); res(); }; }; }));
   await page.reload({ waitUntil: 'networkidle0' });
-  await step('tanpa konfigurasi: tampil pilihan mode lokal', async () => { await click('#btnLocalMode'); });
+  await step('tanpa konfigurasi: tampil pilihan mode lokal', async () => {
+    await page.waitForSelector('#v-auth .brand', { visible: true });
+    await page.screenshot({ path: join(HERE, 'brand.png') });
+    await click('#btnLocalMode');
+  });
   await step('onboarding mode lokal', async () => {
+    await page.waitForSelector('#obSkip', { visible: true });
+    await (await page.$('#fOnboard')).screenshot({ path: join(HERE, 'onboard.png') });
     await type('#obName', 'Citra'); await type('#obWOpen', '100000'); await click('#fOnboard button[type=submit]');
     await wait(() => document.querySelector('#hdrBal').textContent === 'Rp100.000');
   });
@@ -324,6 +329,24 @@ if (MODE === 'local') {
     const b = await hit.boundingBox(); await page.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.5);
     await new Promise(r => setTimeout(r, 150)); await (await page.$(sel)).screenshot({ path: join(HERE, file) });
   }
+  await page.evaluate(() => document.querySelector('header [data-go="set"]').click()); await new Promise(r => setTimeout(r, 400));
+  await (await page.$('#v-set .credit')).screenshot({ path: join(HERE, 'credit.png') });
+  await step('PWA: ikon manifest termuat & banner pasang muncul otomatis', async () => {
+    const icons = await page.evaluate(async () => {
+      const m = await (await fetch('manifest.json')).json();
+      return Promise.all(m.icons.map(async i => { const r = await fetch(i.src); return [i.src, r.status, r.headers.get('content-type')]; }));
+    });
+    assert(icons.every(([, st, ct]) => st === 200 && /image/.test(ct)), JSON.stringify(icons));
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' });
+      dispatchEvent(e);
+    });
+    await wait(() => !document.querySelector('#installBar').hidden, null, 6000);
+    await new Promise(r => setTimeout(r, 600)); await page.screenshot({ path: join(HERE, 'install-banner.png') });
+    await click('#installYes');
+    await wait(() => window.__prompted === true && document.querySelector('#installBar').hidden);
+  });
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await page.evaluate(() => document.querySelector('nav [data-go="home"]').click()); await new Promise(r => setTimeout(r, 400)); await page.screenshot({ path: join(HERE, 'home-dark.png'), fullPage: true });
   await page.evaluate(() => document.querySelector('nav [data-go="report"]').click()); await new Promise(r => setTimeout(r, 400)); await page.screenshot({ path: join(HERE, 'report-dark.png'), fullPage: true });

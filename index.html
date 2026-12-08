@@ -3,21 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Personal Finance</title>
-<meta name="description" content="Aplikasi keuangan pribadi offline-first: catat pemasukan, pengeluaran, transfer antar-dompet, anggaran, laporan, dan scan bukti transaksi.">
-<meta name="theme-color" content="#0d7680">
+<title>Rangkiang — Simpan Kini, Sejahtera Nanti</title>
+<meta name="description" content="Rangkiang — Simpan Kini, Sejahtera Nanti. Aplikasi keuangan pribadi offline-first: catat pemasukan, pengeluaran, transfer antar-dompet, anggaran, laporan, dan scan bukti transaksi.">
+<meta name="theme-color" content="#0b8f99">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rangkiang">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body class="noNav">
+
+<div class="install" id="installBar" role="dialog" aria-labelledby="installTitle" hidden>
+  <img src="assets/icons/icon-192.png" width="48" height="48" alt="">
+  <div class="t"><b id="installTitle">Pasang Rangkiang</b><span id="installText">Buka lebih cepat dari layar utama &amp; tetap jalan offline.</span></div>
+  <button class="pri sm" id="installYes">Pasang</button>
+  <button class="none sm x" id="installNo" aria-label="Tutup">✕</button>
+</div>
 
 <div class="offbar" id="offbar" hidden>Kamu sedang offline. Perubahan disimpan di perangkat dan akan disinkronkan saat online.</div>
 
 <!-- ================= AUTH ================= -->
 <section class="view" id="v-auth">
   <div class="wrap authbox">
-    <div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6l10-3 1 3"/></svg><h1>Personal Finance</h1></div>
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5c2.2 4 5.4 5.6 10 5.6s7.8-1.6 10-5.6"/><path d="M5 9.4l1.4 8.6h11.2L19 9.4"/><path d="M10.3 12.2h3.4v3.2h-3.4z"/><path d="M8.2 18v3M15.8 18v3"/></svg><div><h1 class="wordmark">Rangkiang</h1><div class="tagline">Simpan Kini, Sejahtera Nanti.</div></div></div>
+    <div class="brandintro">
+      <p>Lumbung keuangan pribadimu.</p>
+      <ul class="values" aria-label="Makna rangkiang"><li>Penyimpanan</li><li>Ketahanan</li><li>Kecukupan</li></ul>
+    </div>
     <div class="card">
       <div id="authNotConfigured" hidden>
         <h2>Supabase belum dikonfigurasi</h2>
@@ -67,7 +84,8 @@
     <form class="card" id="fOnboard">
       <h2>Selamat datang 👋</h2>
       <p class="muted">Siapkan akunmu dalam satu langkah. Semua bisa diubah nanti.</p>
-      <label for="obName">Nama panggilan</label><input id="obName" maxlength="80">
+      <div class="hint"><span aria-hidden="true">💡</span><div><b>Boleh dilewati.</b> Semua kolom sudah terisi otomatis — klik <b>Lewati, atur nanti</b> di bawah. Dompet &amp; saldo bisa diatur di menu <b>Dompet</b>, nama &amp; zona waktu di <b>Pengaturan</b>.</div></div>
+      <label for="obName">Nama panggilan <span class="opt">(opsional)</span></label><input id="obName" maxlength="80">
       <div class="grid2">
         <div><label for="obCurrency">Mata uang</label><select id="obCurrency"><option value="IDR">IDR — Rupiah</option></select></div>
         <div><label for="obTz">Zona waktu</label><select id="obTz"></select></div>
@@ -78,10 +96,11 @@
           <div><label for="obWName">Nama</label><input id="obWName" value="Tunai" maxlength="60" required></div>
           <div><label for="obWType">Jenis</label><select id="obWType" data-wallet-types></select></div>
         </div>
-        <label for="obWOpen">Saldo awal (Rp)</label><input id="obWOpen" inputmode="numeric" data-money placeholder="0">
-        <p class="muted small">Saldo awal adalah nilai pembuka, bukan pemasukan.</p>
+        <label for="obWOpen">Saldo awal (Rp) <span class="opt">(opsional)</span></label><input id="obWOpen" inputmode="numeric" data-money placeholder="0">
+        <p class="muted small">Isi dengan uang yang sekarang ada di dompet ini. Saldo awal adalah nilai pembuka, bukan pemasukan. Kosongkan kalau mau diisi nanti.</p>
       </div>
       <button class="pri" type="submit" style="width:100%;margin-top:16px">Mulai</button>
+      <button class="none" type="button" id="obSkip" style="width:100%;margin-top:8px">Lewati, atur nanti →</button>
     </form>
   </div>
 </section>
@@ -90,12 +109,13 @@
 <div id="app" hidden>
 <header class="top"><div class="wrap">
   <div class="spread">
-    <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6l10-3 1 3"/></svg>Personal Finance</h1>
+    <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5c2.2 4 5.4 5.6 10 5.6s7.8-1.6 10-5.6"/><path d="M5 9.4l1.4 8.6h11.2L19 9.4"/><path d="M10.3 12.2h3.4v3.2h-3.4z"/><path d="M8.2 18v3M15.8 18v3"/></svg><span class="wordmark">Rangkiang</span></h1>
     <div class="row" style="flex:none;gap:6px">
       <button class="syncbtn none" id="syncBtn" title="Status sinkronisasi — ketuk untuk sinkron sekarang"><span class="dot" id="syncDot"></span><span id="syncTxt">Lokal</span></button>
       <button class="none" data-go="set" aria-label="Pengaturan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
   </div>
+  <div class="hdrTag">Simpan Kini, Sejahtera Nanti. <span>· catatan keuangan pribadimu</span></div>
   <div class="muted" id="hdrNote">Total saldo semua dompet</div>
   <div class="balrow">
     <div class="bal num" id="hdrBal">Rp0</div>
@@ -310,7 +330,15 @@
     <p class="muted small">Disarankan untuk perangkat bersama. Data yang sudah tersinkron tetap aman di cloud.</p>
     <button class="dan" id="logout" style="width:100%">Keluar</button>
   </div>
-  <p class="muted small" style="text-align:center">Personal Finance · data finansialmu privat per akun.</p>
+  <div class="card" id="installCard" hidden>
+    <div class="spread"><div><h2>Pasang aplikasi</h2><p class="muted small" style="margin:4px 0 0">Tambahkan Rangkiang ke layar utama / desktop.</p></div><button class="pri sm" id="installBtn">Pasang</button></div>
+  </div>
+  <footer class="credit">
+    <p class="small"><b class="wordmark">Rangkiang</b> · <i>Simpan Kini, Sejahtera Nanti.</i></p>
+    <p class="muted small">Rangkiang — lumbung padi Minangkabau: simbol penyimpanan, ketahanan, dan kecukupan.</p>
+    <p class="muted small">Data finansialmu privat per akun.</p>
+    <p class="small">by <a href="https://heci-tech.id" target="_blank" rel="noopener">heci-tech.id</a></p>
+  </footer>
 </section>
 </main>
 

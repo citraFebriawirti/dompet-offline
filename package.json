@@ -2,7 +2,7 @@
   "name": "personal-finance",
   "version": "2.0.0",
   "private": true,
-  "description": "Personal Finance — static PWA (HTML/CSS/Vanilla JS) dengan Supabase, offline-first, OCR + AI.",
+  "description": "Rangkiang (Simpan Kini, Sejahtera Nanti) — static PWA (HTML/CSS/Vanilla JS) dengan Supabase, offline-first, OCR + AI.",
   "type": "module",
   "scripts": {
     "serve": "npx --yes serve -l 3000 .",
