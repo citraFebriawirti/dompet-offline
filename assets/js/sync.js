@@ -132,7 +132,9 @@ async function uploadAttachments() {
 
 // ---------- Push ----------
 const keyOf = o => `${o.table}:${o.record_id}`;
-const localOnly = rec => Object.fromEntries(Object.entries(rec || {}).filter(([k]) => k.startsWith('_') && !['_sync', '_server', '_error'].includes(k)));
+// Data lokal yang dipertahankan saat record server diterapkan di atasnya. Kolom biasa ikut dibawa supaya
+// kolom yang belum ada di server (migrasi belum dijalankan) tidak hilang; kolom yang ada tetap ditimpa server.
+const localOnly = rec => Object.fromEntries(Object.entries(rec || {}).filter(([k]) => !['_sync', '_server', '_error'].includes(k)));
 
 async function push() {
   let transient = false;

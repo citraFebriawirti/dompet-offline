@@ -231,9 +231,11 @@
     <div class="grid2">
       <div><label for="wName">Nama</label><input id="wName" maxlength="60" required placeholder="mis. BCA, GoPay"></div>
       <div><label for="wType">Jenis</label><select id="wType" data-wallet-types></select></div>
+      <div><label for="wNo">No. rekening / no. HP <span class="opt">(opsional)</span></label><input id="wNo" inputmode="tel" maxlength="34" autocomplete="off" placeholder="mis. 1234567890"></div>
       <div><label for="wOpen">Saldo awal (Rp)</label><input id="wOpen" inputmode="numeric" data-money placeholder="0"></div>
       <div><label for="wCur">Mata uang</label><select id="wCur"><option>IDR</option></select></div>
     </div>
+    <p class="muted small">Pilih jenis <b>Tabungan / simpanan</b> untuk uang yang tidak mau terpakai: saldonya disembunyikan, tidak masuk total uang harian, dan hanya bisa diisi atau diambil lewat Transfer.</p>
     <label class="check" id="wArchWrap" hidden><input type="checkbox" id="wArch"> Arsipkan (sembunyikan dari pilihan)</label>
     <div class="err" id="wErr" role="alert"></div>
     <div class="row" style="margin-top:14px"><button class="pri" type="submit">Simpan dompet</button><button type="button" id="wCancel" hidden>Batal</button><button type="button" class="dan" id="wDel" hidden>Hapus</button></div>

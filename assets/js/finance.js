@@ -7,6 +7,11 @@
 export const alive = r => r && !r.deleted_at;
 export const expenseTotal = t => (t.amount || 0) + (t.fee || 0);
 
+// Simpanan = dompet berjenis Tabungan: tidak dihitung di total uang harian dan hanya
+// bisa diisi/diambil lewat transfer. Dompet lainnya = uang harian.
+export const isSavings = w => w?.type === 'savings';
+export const dailyWallets = wallets => wallets.filter(w => !isSavings(w));
+
 export function walletBalances(wallets, transactions, transfers) {
   const bal = new Map();
   for (const w of wallets) if (alive(w)) bal.set(w.id, w.opening_balance || 0);

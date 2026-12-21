@@ -93,3 +93,13 @@ test('deret grafik: lastPeriods, flowSeries, balanceSeries konsisten dengan sald
   assert.equal(bs.at(-1), F.totalBalance(W, TX, TR));     // akhir = saldo sekarang
   assert.equal(bs[5], bs[6]);                              // transfer tidak mengubah total
 });
+
+test('simpanan tidak masuk total harian; menabung mengurangi uang harian', () => {
+  const ws = [{ id: 'bca', type: 'bank', opening_balance: 5_000_000 }, { id: 'tab', type: 'savings', opening_balance: 2_000_000 }];
+  const tr = [{ id: 'f', from_wallet_id: 'bca', to_wallet_id: 'tab', amount: 1_000_000, date: '2026-12-02' }];
+  const daily = F.dailyWallets(ws);
+  assert.deepEqual(daily.map(w => w.id), ['bca']);
+  assert.equal(F.totalBalance(daily, [], tr), 4_000_000);
+  assert.deepEqual(F.balanceSeries(daily, [], tr, ['2026-12-01', '2026-12-02']), [5_000_000, 4_000_000]);
+  assert.equal(F.walletBalances(ws, [], tr).get('tab'), 3_000_000);
+});

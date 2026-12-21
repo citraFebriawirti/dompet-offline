@@ -257,3 +257,34 @@ button.pri.loading::after{border-color:#fff;border-right-color:transparent}
   color:var(--mute);font-size:12px;display:grid;place-items:center;flex:none}
 .catchip .x:hover{background:light-dark(rgba(192,38,79,.10),rgba(255,122,162,.16));color:var(--out)}
 .catchip .x:focus-visible{outline:2px solid var(--c-line)}
+
+/* ---------- Kartu dompet: ukuran seragam, tombol mata & salin ---------- */
+.wcard .eye,.wrow .eye,.sav .eye{flex:none;width:38px;min-height:38px;height:38px;padding:0;border:0;border-radius:10px;
+  background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--mute);display:grid;place-items:center}
+.wcard .eye:hover,.wrow .eye:hover,.sav .eye:hover{color:var(--ink);background:var(--line)}
+.wcard .eye:focus-visible,.wrow .eye:focus-visible,.sav .eye:focus-visible{outline:2px solid var(--c-line);outline-offset:1px}
+.acc .wcard{position:relative;flex:0 0 210px;display:flex;flex-direction:column;padding:16px}
+.wcard>*{min-width:0;max-width:100%}
+.wcard .open{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:inherit;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.wcard .open:hover{background:var(--glass-soft)}
+.wcard .open:focus-visible{outline:2px solid var(--c-line);outline-offset:-2px}
+.wcard>:not(.open){position:relative;pointer-events:none}
+.wcard .eye{pointer-events:auto}
+.wtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.wname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wno{display:flex;align-items:center;gap:2px;height:38px;color:var(--mute);font-size:13px}
+.wno .num{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wcard b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrow{display:flex;align-items:center;border-top:1px solid var(--line)}
+.wrow:first-child{border-top:0}
+.wrow .tx{flex:1;min-width:0;border-top:0}
+.sav.inl{display:inline-flex;align-items:center;gap:4px}
+
+/* ---------- Ikon jenis dompet ---------- */
+.wic{--c:light-dark(#0f766e,#5eead4);flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
+.wic.cash{--c:light-dark(#15803d,#86efac)}
+.wic.bank{--c:light-dark(#1d4ed8,#93c5fd)}
+.wic.ewallet{--c:light-dark(#7e22ce,#d8b4fe)}
+.wic.savings{--c:light-dark(#be185d,#f9a8d4)}
+.tx .ic.t{flex:none}

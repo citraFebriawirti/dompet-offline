@@ -150,11 +150,53 @@ if (MODE === 'local') {
     const tx = await idb('transactions'); assert(tx.filter(t => t.source === 'import').length === 2, 'tx impor');
     await click('nav [data-go="home"]');
   });
+  await step('simpanan: di luar total, nominal disamarkan, tidak bisa untuk pengeluaran', async () => {
+    const text = sel => page.$eval(sel, e => e.textContent);
+    await click('#v-home [data-go="wallets"]');
+    await type('#wName', 'Dana Darurat'); await type('#wNo', '9876 5432 10'); await page.select('#wType', 'savings'); await type('#wOpen', '700000');
+    await click('#wForm button[type=submit]');
+    await wait(() => document.querySelector('#walletList').textContent.includes('Dana Darurat'));
+    assert(!(await text('#walletList')).includes('700.000'), 'saldo simpanan bocor di daftar dompet');
+    await page.evaluate(() => [...document.querySelectorAll('#walletList [data-wallet]')].find(b => b.textContent.includes('Dana Darurat')).click());
+    await click('#mNo');
+    assert(await page.$eval('#wName', e => e.value) === '', 'form simpanan terbuka tanpa izin');
+    await click('#v-wallets [data-back]');
+    assert(await text('#hdrBal') === 'Rp349.000', 'simpanan masuk total');
+    await click('[data-new="expense"]');
+    const opts = await text('#wallet'); assert(!opts.includes('Dana Darurat') && opts.includes('BCA'), opts);
+    await click('#v-form [data-back]');
+    await click('[data-new-transfer]');
+    assert(await page.$eval('#trTo', e => e.selectedOptions[0].textContent) === 'Dana Darurat', 'tujuan bawaan');
+    await type('#trAmount', '51000'); await click('#trForm button[type=submit]');
+    await wait(() => document.querySelector('#hdrBal').textContent === 'Rp298.000');
+    assert(!/51\.000|751/.test(await text('#v-home')), 'nominal bocor di beranda');
+    await click('nav [data-go="report"]');
+    await wait(() => document.querySelector('#rWallets').textContent.includes('Dana Darurat'));
+    assert(!/51\.000/.test(await text('#rWallets') + await text('#rTransfers')), 'nominal bocor di laporan');
+    await click('nav [data-go="home"]');
+    await page.setViewport({ width: 390, height: 844 });
+    await page.screenshot({ path: join(HERE, 'savings-hidden.png') });
+    await click('#accList [data-peek]');
+    assert((await text('#accList')).includes('Rp751.000') && (await text('#recent')).includes('Rp51.000'), 'tombol mata tidak menampilkan');
+    await browser.defaultBrowserContext().overridePermissions(URL0, ['clipboard-read', 'clipboard-sanitized-write']);
+    await click('#accList [data-copy]'); await wait(() => document.querySelector('#toast').textContent.includes('disalin'));
+    assert(await page.evaluate(() => navigator.clipboard.readText()) === '9876543210', 'nomor tidak tersalin');
+    const sizes = await page.$$eval('#accList .wcard', c => c.map(e => Math.round(e.offsetWidth) + 'x' + Math.round(e.offsetHeight))); assert(new Set(sizes).size === 1, 'ukuran kartu beda: ' + sizes);
+    await click('nav [data-go="home"]'); await click('#v-home [data-go="wallets"]'); await new Promise(r => setTimeout(r, 700)); await page.screenshot({ path: join(HERE, 'wallets-mobile.png') }); await click('#v-wallets [data-back]');
+    await page.setViewport({ width: 1000, height: 900, deviceScaleFactor: 2 }); await page.$eval('#accList', e => { e.scrollLeft = 9999; }); await new Promise(r => setTimeout(r, 1000));
+    await (await page.$('#accList')).screenshot({ path: join(HERE, 'savings-shown.png') }); await (await page.$('#recent')).screenshot({ path: join(HERE, 'recent-icons.png') });
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]); await new Promise(r => setTimeout(r, 400)); await (await page.$('#accList')).screenshot({ path: join(HERE, 'savings-dark.png') }); await page.emulateMediaFeatures([]);
+    await page.setViewport({ width: 390, height: 844 });
+    await click('#accList [data-peek]');
+    assert(!(await text('#accList')).includes('751.000'), 'tombol mata tidak menyembunyikan');
+    await click('#accList [data-peek]'); // biarkan terlihat → reload harus menyembunyikan lagi
+  });
   await step('data bertahan setelah reload (server dimatikan → dari cache SW)', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready);
     await stopServer();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await wait(() => document.querySelector('#hdrBal')?.textContent === 'Rp349.000', null, 20000);
+    await wait(() => document.querySelector('#hdrBal')?.textContent === 'Rp298.000', null, 20000);
+    assert(!(await page.$eval('#accList', e => e.textContent)).includes('751.000'), 'simpanan masih terlihat setelah reload');
     await listen();
   });
 } else {
@@ -170,13 +212,29 @@ if (MODE === 'local') {
     assert(await count('devices') === 1, 'device terdaftar');
   });
   await step('tambah dompet BCA + pengeluaran → tersinkron', async () => {
-    await click('[data-go="wallets"]'); await type('#wName', 'BCA'); await type('#wOpen', '1000000'); await click('#wForm button[type=submit]');
+    await click('[data-go="wallets"]'); await type('#wName', 'BCA'); await type('#wNo', '1234567890'); await type('#wOpen', '1000000'); await click('#wForm button[type=submit]');
     await wait(() => document.querySelector('#walletList').textContent.includes('BCA'));
     await click('#v-wallets [data-back]');
     await addTx({ amount: 50000, party: 'Indomaret', wallet: 'Tunai' });
     await syncNow();
     assert(await count('transactions') === 1, 'tx server'); assert(await count('wallets') === 2, 'wallet server');
+    assert(await count('wallets', "account_number = '1234567890'") === 1, 'nomor rekening tidak sampai server');
+    assert((await page.$eval('#accList', e => e.textContent)).includes('1234567890'), 'nomor rekening tidak tampil');
     const local = await idb('transactions'); assert(local[0]._sync === 'synced' && local[0].version === 1, JSON.stringify(local[0]));
+  });
+  await step('server belum punya kolom nomor → nomor lokal tidak hilang setelah sync', async () => {
+    await db.exec('alter table public.wallets drop column account_number');
+    await click('[data-go="wallets"]');
+    await page.evaluate(() => [...document.querySelectorAll('#walletList [data-wallet]')].find(b => b.textContent.includes('Tunai')).click());
+    await type('#wNo', 'abc'); await click('#wForm button[type=submit]');
+    assert((await page.$eval('#wErr', e => e.textContent)).includes('Nomor'), 'nomor tidak valid diterima');
+    await type('#wNo', '0812-3456'); await click('#wForm button[type=submit]');
+    await wait(() => document.querySelector('#walletList').textContent.includes('0812-3456'));
+    await syncNow(); await syncNow();
+    const w = (await idb('wallets')).find(w => w.name === 'Tunai');
+    assert(w._sync === 'synced' && w.account_number === '0812-3456', JSON.stringify(w));
+    await db.exec(readFileSync(join(mig, '20261221000100_wallet_account_number.sql'), 'utf8'));
+    await click('#v-wallets [data-back]');
   });
   await step('hapus dompet yang sudah tersinkron → terhapus di server, tanpa gagal sinkron', async () => {
     await click('[data-go="wallets"]'); await type('#wName', 'Dompet Sementara'); await click('#wForm button[type=submit]');

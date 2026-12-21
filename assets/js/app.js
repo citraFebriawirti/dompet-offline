@@ -10,7 +10,16 @@ import * as Legacy from './legacy.js';
 import * as Charts from './charts.js';
 import { CONFIG } from './config.js';
 
-const WALLET_TYPES = { cash: 'Tunai', bank: 'Rekening bank', ewallet: 'E-wallet', savings: 'Tabungan', other: 'Lainnya' };
+const WALLET_TYPES = { cash: 'Tunai', bank: 'Rekening bank', ewallet: 'E-wallet', savings: 'Tabungan / simpanan', other: 'Lainnya' };
+// Ikon per jenis dompet (garis, mengikuti warna teks)
+const WALLET_ICONS = {
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5z"/><path d="M5.5 12.5V17M10 12.5V17M14 12.5V17M18.5 12.5V17M3.5 20h17"/>',
+  ewallet: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M10.5 5.5h3M9.8 13l1.7 1.7 3-3.2"/>',
+  savings: '<path d="M4.5 11.5c0-3.3 3.1-5.5 7-5.5 1.2 0 2.3.2 3.3.6L17.5 5v3.2c.9.7 1.5 1.5 1.9 2.4H21v4h-2.1c-.5.8-1.2 1.5-2.1 2V19.500h-3v-1.700a11 11 0 0 1-4 0v1.700h-3v-2.900c-1.500-1.200-2.300-2.900-2.300-5.100z"/><path d="M9.500 9.300c1.200-.4 2.500-.4 3.700 0M15.800 11.300h.01M4.600 11.800C3.300 11.800 2.500 11 2.500 9.800"/>',
+  other: '<path d="M4 7.500h14.500A1.500 1.500 0 0 1 20 9v9a2 2 0 0 1-2 2H5.500A2.500 2.500 0 0 1 3 17.500V6.500A2.500 2.500 0 0 1 5.500 4H17"/><path d="M20 11.500h-3.500a2 2 0 0 0 0 4H20"/>',
+};
+const walletIcon = type => { const k = WALLET_ICONS[type] ? type : 'other'; return `<span class="wic ${k}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${WALLET_ICONS[k]}</svg></span>`; };
 const DEFAULT_CATS = {
   expense: ['Makan & Minum', 'Transportasi', 'Belanja', 'Tagihan', 'Kesehatan', 'Pendidikan', 'Hiburan', 'Donasi & Sedekah', 'Lainnya'],
   income: ['Gaji', 'Usaha / Proyek', 'Pemasukan Lain'],
@@ -22,6 +31,7 @@ const S = {
   d: { profile: null, wallets: [], categories: [], transactions: [], transfers: [], budgets: [], budget_items: [], attachments: [], drafts: [] },
   edit: { tx: null, type: 'expense', draft: null, transfer: null, wallet: null, budget: null },
   legacy: null,
+  peek: false, // nominal simpanan sedang ditampilkan? Sengaja tidak disimpan: selalu mulai tersembunyi.
 };
 const syncOn = () => Repo.isSyncEnabled();
 
@@ -38,6 +48,31 @@ function ask(msg, yes = 'Ya') {
 const walletName = id => S.d.wallets.find(w => w.id === id)?.name || S.allWallets?.find(w => w.id === id)?.name || '(dompet terhapus)';
 const catName = id => (id ? S.d.categories.find(c => c.id === id)?.name || S.allCats?.find(c => c.id === id)?.name || 'Tanpa kategori' : 'Tanpa kategori');
 const activeWallets = () => S.d.wallets.filter(w => !w.archived).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.name.localeCompare(b.name));
+// Pengeluaran & pemasukan hanya boleh memakai dompet harian; simpanan lewat transfer.
+const spendWallets = () => F.dailyWallets(activeWallets());
+/* ---------- Simpanan tersembunyi ---------- */
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const MASK = 'Rp ••••••';
+const savingsId = id => F.isSavings(S.d.wallets.find(w => w.id === id));
+const isSecret = r => !S.peek && [r.wallet_id, r.from_wallet_id, r.to_wallet_id].some(savingsId); // transaksi / transfer
+const secretRp = (hide, n) => (hide ? MASK : rp(n));
+const eyeBtn = () => `<button type="button" class="eye" data-peek aria-pressed="${S.peek}" aria-label="${S.peek ? 'Sembunyikan' : 'Tampilkan'} nominal simpanan">${S.peek ? EYE_OFF : EYE}</button>`;
+const COPY = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11.500" height="11.500" rx="2.500"/><path d="M5.500 15H5a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 5 3.500h8.500A1.500 1.500 0 0 1 15 5v.500"/></svg>';
+const copyBtn = w => `<button type="button" class="eye" data-copy="${esc(w.account_number)}" aria-label="Salin nomor ${esc(w.name)}" title="Salin nomor">${COPY}</button>`;
+// Disalin tanpa spasi/titik/tanda hubung supaya langsung bisa ditempel di m-banking.
+async function copyNumber(v) {
+  const n = v.replace(/[ .-]/g, '');
+  try { await navigator.clipboard.writeText(n); toast(`Nomor ${n} disalin`); }
+  catch { toast('Gagal menyalin. Salin manual: ' + n, 5000); }
+}
+function setPeek(v) { S.peek = v; render(); }
+// Membuka form simpanan ikut memperlihatkan nominalnya, jadi minta izin dulu.
+async function allowPeek(secret) {
+  if (!secret) return true;
+  if (!(await ask('Nominal simpanan sedang disembunyikan. Tampilkan?', 'Tampilkan'))) return false;
+  setPeek(true); return true;
+}
 function syncChip(r) {
   if (!r || !syncOn()) return '';
   if (r._sync === 'pending') return '<span class="chip mute">belum tersinkron</span>';
@@ -98,7 +133,9 @@ function renderHeader() {
   const { wallets, transactions, transfers } = S.d;
   const m = F.periodRange('month', today());
   const s = F.sumPeriod(transactions, m.start, m.end);
-  $('#hdrBal').textContent = rp(F.totalBalance(wallets, transactions, transfers));
+  const daily = F.dailyWallets(wallets);
+  $('#hdrNote').textContent = daily.length < wallets.length ? 'Uang harian · di luar simpanan' : 'Total saldo semua dompet';
+  $('#hdrBal').textContent = rp(F.totalBalance(daily, transactions, transfers));
   $('#hdrIn').textContent = rp(s.income); $('#hdrOut').textContent = rp(s.expense);
   // Sapaan dengan nama panggilan (kalau ada) + waktu setempat
   const h = new Date().getHours(), name = (S.d.profile?.display_name || '').trim();
@@ -106,7 +143,7 @@ function renderHeader() {
   const hello = $('#hdrHello'), hk = salam + '|' + name;
   if (hello.dataset.k !== hk) hello.dataset.k = hk, hello.replaceChildren(document.createTextNode(salam + (name ? ', ' : '')), ...(name ? [Object.assign(document.createElement('b'), { textContent: name })] : []), Object.assign(document.createElement('span'), { className: 'wave', textContent: ' 👋' }));
   const t = today(), from = new Date(); from.setDate(from.getDate() - 29);
-  const days = F.daysBetween(isoOf(from), t), series = F.balanceSeries(wallets, transactions, transfers, days);
+  const days = F.daysBetween(isoOf(from), t), series = F.balanceSeries(daily, transactions, transfers, days);
   Charts.sparkline($('#hdrSpark'), series);
   const dlt = series.at(-1) - series[0];
   $('#hdrTrend').textContent = (dlt > 0 ? '▲ ' : dlt < 0 ? '▼ ' : '') + Charts.rpShort(Math.abs(dlt)) + ' · 30 hari';
@@ -153,13 +190,13 @@ function rowHtml(it) {
     const f = it.r;
     return `<button class="tx" data-transfer="${esc(f.id)}"><span class="ic t">⇄</span>
       <span class="t"><b>${esc(walletName(f.from_wallet_id))} → ${esc(walletName(f.to_wallet_id))}</b><span class="muted">Transfer${f.time ? ' · ' + esc(f.time) : ''}${f.note ? ' · ' + esc(f.note) : ''} ${syncChip(f)}</span></span>
-      <span class="num trf">${rp(f.amount)}</span></button>`;
+      <span class="num trf">${secretRp(isSecret(f), f.amount)}</span></button>`;
   }
   const t = it.r, title = t.party || catName(t.category_id);
   const hasAtt = S.d.attachments.some(a => a.transaction_id === t.id);
   return `<button class="tx" data-tx="${esc(t.id)}"><span class="ic ${t.type === 'expense' ? 'o' : ''}">${esc(title.trim().slice(0, 2).toUpperCase())}</span>
     <span class="t"><b>${esc(title)}</b><span class="muted">${esc(catName(t.category_id))} · ${esc(walletName(t.wallet_id))}${t.time ? ' · ' + esc(t.time) : ''}${hasAtt ? ' · ada bukti' : ''} ${syncChip(t)}</span></span>
-    <span class="num ${t.type === 'income' ? 'in' : 'out'}">${t.type === 'income' ? '+' : '−'}${rp(t.type === 'income' ? t.amount : F.expenseTotal(t))}</span></button>`;
+    <span class="num ${t.type === 'income' ? 'in' : 'out'}">${t.type === 'income' ? '+' : '−'}${secretRp(isSecret(t), t.type === 'income' ? t.amount : F.expenseTotal(t))}</span></button>`;
 }
 function grouped(list, emptyMsg) {
   if (!list.length) return `<div class="empty">${emptyMsg}</div>`;
@@ -170,8 +207,16 @@ function grouped(list, emptyMsg) {
 
 function renderHome() {
   const bal = F.walletBalances(S.d.wallets, S.d.transactions, S.d.transfers);
-  const ws = activeWallets();
-  $('#accList').innerHTML = ws.length ? ws.map(w => `<button class="card" data-go="wallets"><span class="muted">${esc(w.name)}</span><b class="num">${rp(bal.get(w.id))}</b><span class="muted small">${esc(WALLET_TYPES[w.type] || '')}</span></button>`).join('')
+  const ws = [...spendWallets(), ...activeWallets().filter(F.isSavings)]; // harian dulu, simpanan di belakang
+  // Tombol utama menutupi seluruh kartu; tombol mata & salin berada di atasnya (tombol tidak boleh bersarang).
+  $('#accList').innerHTML = ws.length ? ws.map(w => {
+    const sav = F.isSavings(w);
+    return `<div class="card wcard"><button type="button" class="open" data-go="wallets" aria-label="Kelola dompet ${esc(w.name)}"></button>
+      <div class="wtop">${walletIcon(w.type)}${sav ? eyeBtn() : ''}</div>
+      <span class="wname" title="${esc(w.name)}">${esc(w.name)}</span>
+      <div class="wno">${w.account_number ? `<span class="num">${esc(w.account_number)}</span>${copyBtn(w)}` : '<span>Tanpa nomor</span>'}</div>
+      <b class="num">${secretRp(sav && !S.peek, bal.get(w.id))}</b><span class="muted small">${esc(WALLET_TYPES[w.type] || '')}</span></div>`;
+  }).join('')
     : '<div class="empty">Belum ada dompet.</div>';
   Charts.flowColumns($('#homeFlow'), flowData('month', today(), 6));
   $('#recent').innerHTML = grouped(activity().slice(0, 8), 'Belum ada transaksi. Coba scan bukti pembayaran pertamamu.');
@@ -222,8 +267,7 @@ function setType(t) {
   $('#category').innerHTML = '<option value="">— Tanpa kategori —</option>' + cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   if (cats.some(c => c.id === cur)) $('#category').value = cur;
 }
-function fillWalletSelect(sel, keepId) {
-  const ws = activeWallets();
+function fillWalletSelect(sel, keepId, ws = activeWallets()) {
   const extra = keepId && !ws.some(w => w.id === keepId) ? S.d.wallets.filter(w => w.id === keepId) : [];
   sel.innerHTML = [...ws, ...extra].map(w => `<option value="${esc(w.id)}">${esc(w.name)}${w.archived ? ' (arsip)' : ''}</option>`).join('');
 }
@@ -242,18 +286,19 @@ async function showImage(blob, att) {
 
 async function openTx(t = null, opts = {}) {
   const { draft = null, merged = null } = opts;
+  if (!t && !spendWallets().length) { toast('Belum ada dompet harian. Tambahkan dompet selain jenis Tabungan dulu.', 4000); go('wallets'); return; }
   S.edit.tx = t?.id || null; S.edit.draft = draft?.id || null;
   const v = merged ? merged.values : t || {};
   $('#formTitle').textContent = draft ? 'Periksa hasil scan' : t ? 'Ubah transaksi' : 'Catat transaksi';
   $('#saveBtn').textContent = draft ? 'Konfirmasi & simpan' : 'Simpan';
   $('#delBtn').hidden = !t && !draft;
   $('#delBtn').textContent = draft ? 'Buang draft' : 'Hapus';
-  fillWalletSelect($('#wallet'), v.wallet_id);
+  fillWalletSelect($('#wallet'), v.wallet_id, spendWallets()); // transaksi lama di simpanan tetap bisa diedit
   setType(v.type || opts.type || 'expense');
   $('#amount').value = fmtInput(v.amount); $('#fee').value = fmtInput(v.fee);
   $('#date').value = v.date || (draft ? '' : today());
   $('#time').value = v.time || (draft || t ? '' : nowTime());
-  $('#wallet').value = v.wallet_id || activeWallets()[0]?.id || '';
+  $('#wallet').value = v.wallet_id || spendWallets()[0]?.id || '';
   $('#category').value = v.category_id || '';
   $('#party').value = v.party || ''; $('#note').value = v.note || ''; $('#ref').value = v.ref || '';
   $('#formErr').textContent = '';
@@ -295,7 +340,7 @@ function checkDup() {
   if (dups.length) {
     const d = dups[0], tx = d.tx;
     const why = { file: 'Gambar yang sama sudah pernah disimpan', ref: 'No. referensi sama dengan transaksi lain', match: 'Nominal, tanggal & penerima sama dengan transaksi lain' }[d.reason];
-    box.textContent = `Kemungkinan duplikat — ${why}${tx ? `: ${tx.party || catName(tx.category_id)}, ${rp(tx.amount)} pada ${fmtShort(tx.date)}` : ''}. Periksa sebelum menyimpan.`;
+    box.textContent = `Kemungkinan duplikat — ${why}${tx ? `: ${tx.party || catName(tx.category_id)}, ${secretRp(isSecret(tx), tx.amount)} pada ${fmtShort(tx.date)}` : ''}. Periksa sebelum menyimpan.`;
   }
 }
 
@@ -309,6 +354,7 @@ async function submitTx(e) {
   if (!S.d.wallets.some(w => w.id === wallet_id)) return err('Pilih dompet.');
   if (fee < 0) return err('Biaya admin tidak valid.');
   const prev = S.edit.tx && S.d.transactions.find(t => t.id === S.edit.tx);
+  if (savingsId(wallet_id) && prev?.wallet_id !== wallet_id) return err('Dompet simpanan hanya bisa dipakai lewat Transfer.');
   const type = S.edit.type;
   const rec = {
     id: S.edit.tx || uuid(), wallet_id, category_id: $('#category').value || null, type, amount, fee: type === 'expense' ? fee : 0,
@@ -350,9 +396,10 @@ function openTransfer(f = null) {
   S.edit.transfer = f?.id || null;
   $('#trTitle').textContent = f ? 'Ubah transfer' : 'Transfer antar-dompet';
   fillWalletSelect($('#trFrom'), f?.from_wallet_id); fillWalletSelect($('#trTo'), f?.to_wallet_id);
-  const ws = activeWallets();
-  $('#trFrom').value = f?.from_wallet_id || ws[0]?.id || '';
-  $('#trTo').value = f?.to_wallet_id || ws[1]?.id || '';
+  // Bawaan: dari dompet harian ke simpanan (menabung)
+  const ws = activeWallets(), from = spendWallets()[0] || ws[0], rest = ws.filter(w => w !== from);
+  $('#trFrom').value = f?.from_wallet_id || from?.id || '';
+  $('#trTo').value = f?.to_wallet_id || (rest.find(F.isSavings) || rest[0])?.id || '';
   $('#trAmount').value = fmtInput(f?.amount); $('#trDate').value = f?.date || today(); $('#trTime').value = f?.time || (f ? '' : nowTime());
   $('#trNote').value = f?.note || ''; $('#trErr').textContent = ''; $('#trDel').hidden = !f;
   $('#trSync').innerHTML = f ? syncChip(f) : '';
@@ -388,7 +435,7 @@ function renderScan() {
 async function openDraft(id) {
   const d = await DB.get('scan_drafts', id);
   if (!d) return;
-  await openTx(null, { draft: d, merged: Scanner.mergeFields(d, S.d.categories, activeWallets()) });
+  await openTx(null, { draft: d, merged: Scanner.mergeFields(d, S.d.categories, spendWallets()) });
 }
 
 const catNames = () => S.d.categories.map(c => c.name);
@@ -422,14 +469,18 @@ async function warmOcr() {
 function renderWallets() {
   const bal = F.walletBalances(S.d.wallets, S.d.transactions, S.d.transfers);
   const ws = [...S.d.wallets].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
-  $('#walletList').innerHTML = ws.length ? ws.map(w => `<button class="tx" data-wallet="${esc(w.id)}"><span class="ic">${esc(w.name.slice(0, 2).toUpperCase())}</span>
-    <span class="t"><b>${esc(w.name)}${w.archived ? ' <span class="chip mute">arsip</span>' : ''}</b><span class="muted">${esc(WALLET_TYPES[w.type] || w.type)} · saldo awal ${rp(w.opening_balance)} ${syncChip(w)}</span></span>
-    <span class="num">${rp(bal.get(w.id))}</span></button>`).join('') : '<div class="empty">Belum ada dompet.</div>';
+  $('#walletList').innerHTML = ws.length ? ws.map(w => {
+    const sav = F.isSavings(w), hide = sav && !S.peek;
+    const row = `<button class="tx" data-wallet="${esc(w.id)}">${walletIcon(w.type)}
+    <span class="t"><b>${esc(w.name)}${w.archived ? ' <span class="chip mute">arsip</span>' : ''}</b><span class="muted">${esc(WALLET_TYPES[w.type] || w.type)}${w.account_number ? ` · <span class="num">${esc(w.account_number)}</span>` : ''} · saldo awal ${secretRp(hide, w.opening_balance)} ${syncChip(w)}</span></span>
+    <span class="num">${secretRp(hide, bal.get(w.id))}</span></button>`;
+    return `<div class="wrow">${row}${w.account_number ? copyBtn(w) : ''}${sav ? eyeBtn() : ''}</div>`;
+  }).join('') : '<div class="empty">Belum ada dompet.</div>';
 }
 function editWallet(w = null) {
   S.edit.wallet = w?.id || null;
   $('#wTitle').textContent = w ? 'Ubah dompet' : 'Tambah dompet';
-  $('#wName').value = w?.name || ''; $('#wType').value = w?.type || 'bank'; $('#wOpen').value = fmtInput(w?.opening_balance);
+  $('#wName').value = w?.name || ''; $('#wType').value = w?.type || 'bank'; $('#wNo').value = w?.account_number || ''; $('#wOpen').value = fmtInput(w?.opening_balance);
   $('#wArch').checked = !!w?.archived; $('#wArchWrap').hidden = !w; $('#wDel').hidden = !w; $('#wCancel').hidden = !w; $('#wErr').textContent = '';
   if (w) $('#wForm').scrollIntoView({ behavior: 'smooth' });
 }
@@ -438,8 +489,10 @@ async function submitWallet(e) {
   const name = $('#wName').value.trim();
   if (!name) { $('#wErr').textContent = 'Nama dompet wajib diisi.'; return; }
   if (S.d.wallets.some(w => w.id !== S.edit.wallet && w.name.toLowerCase() === name.toLowerCase())) { $('#wErr').textContent = 'Nama dompet sudah dipakai.'; return; }
+  const account_number = $('#wNo').value.trim() || null;
+  if (account_number && !/^[\d+][\d .-]{2,33}$/.test(account_number)) { $('#wErr').textContent = 'Nomor rekening/HP hanya boleh berisi angka (minimal 3), spasi, titik, atau tanda hubung.'; return; }
   const prev = S.edit.wallet && S.d.wallets.find(w => w.id === S.edit.wallet);
-  await Repo.save('wallets', { id: S.edit.wallet || uuid(), name, type: $('#wType').value, currency: 'IDR', opening_balance: parseAmount($('#wOpen').value), archived: $('#wArch').checked, sort_order: prev?.sort_order ?? S.d.wallets.length });
+  await Repo.save('wallets', { id: S.edit.wallet || uuid(), name, type: $('#wType').value, account_number, currency: 'IDR', opening_balance: parseAmount($('#wOpen').value), archived: $('#wArch').checked, sort_order: prev?.sort_order ?? S.d.wallets.length });
   toast('Dompet tersimpan'); editWallet(null); if (syncOn()) Sync.schedule(); await reload();
 }
 async function deleteWallet() {
@@ -538,8 +591,8 @@ function renderReport() {
     if (kind === 'day') { const [y, m, d] = dParts(ref); from = isoOf(new Date(y, m - 1, d - 13)); }
     pts = F.daysBetween(from, end < t ? end : t).map(d => ({ d, label: `${dParts(d)[2]}/${dParts(d)[1]}`, title: fmtDay(d) }));
   }
-  const bvals = F.balanceSeries(S.d.wallets, S.d.transactions, S.d.transfers, pts.map(p => p.d));
-  $('#rBalNote').textContent = pts.length ? `Total saldo semua dompet${kind === 'day' ? ' · 14 hari terakhir' : kind === 'year' ? ' · akhir tiap bulan' : ''}` : '';
+  const bvals = F.balanceSeries(F.dailyWallets(S.d.wallets), S.d.transactions, S.d.transfers, pts.map(p => p.d));
+  $('#rBalNote').textContent = pts.length ? `${S.d.wallets.some(F.isSavings) ? 'Uang harian, di luar simpanan' : 'Total saldo semua dompet'}${kind === 'day' ? ' · 14 hari terakhir' : kind === 'year' ? ' · akhir tiap bulan' : ''}` : '';
   Charts.balanceArea($('#rBalChart'), pts.map((p, i) => ({ label: p.label, title: p.title, value: bvals[i] })));
 
   const n = { day: 7, week: 6, month: 6, year: 5 }[kind];
@@ -551,10 +604,13 @@ function renderReport() {
     : '<div class="empty">Tidak ada pengeluaran di periode ini.</div>';
 
   const bal = F.walletBalances(S.d.wallets, S.d.transactions, S.d.transfers), flows = F.walletFlows(S.d.transactions, S.d.transfers, start, end);
+  // Jumlah transfer dompet harian juga disamarkan bila di dalamnya ada transfer simpanan
+  const secretTr = new Set(S.d.transfers.filter(f => f.date >= start && f.date <= end && isSecret(f)).flatMap(f => [f.from_wallet_id, f.to_wallet_id]));
   $('#rWallets').innerHTML = S.d.wallets.length ? S.d.wallets.map(w => {
     const f = flows.get(w.id) || { income: 0, expense: 0, tin: 0, tout: 0 };
-    return `<div class="line"><div class="spread"><b>${esc(w.name)}</b><span class="num">${rp(bal.get(w.id))}</span></div>
-      <div class="muted small">Masuk <span class="in num">${rp(f.income)}</span> · Keluar <span class="out num">${rp(f.expense)}</span> · Transfer masuk ${rp(f.tin)} · keluar ${rp(f.tout)}</div></div>`;
+    const sav = F.isSavings(w), hide = sav && !S.peek, hideTr = hide || secretTr.has(w.id);
+    return `<div class="line"><div class="spread"><b>${esc(w.name)}</b><span class="num${sav ? ' sav inl' : ''}">${secretRp(hide, bal.get(w.id))}${sav ? eyeBtn() : ''}</span></div>
+      <div class="muted small">Masuk <span class="in num">${secretRp(hide, f.income)}</span> · Keluar <span class="out num">${secretRp(hide, f.expense)}</span> · Transfer masuk ${secretRp(hideTr, f.tin)} · keluar ${secretRp(hideTr, f.tout)}</div></div>`;
   }).join('') : '<div class="empty">—</div>';
 
   const trs = S.d.transfers.filter(f => f.date >= start && f.date <= end).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
@@ -639,7 +695,7 @@ async function logout() {
   const uid = S.user.id;
   if (wipe) await DB.destroy(uid); else DB.close();
   await Auth.signOut();
-  S.user = null; S.d = { profile: null, wallets: [], categories: [], transactions: [], transfers: [], budgets: [], budget_items: [], attachments: [], drafts: [] };
+  S.user = null; S.peek = false; S.d = { profile: null, wallets: [], categories: [], transactions: [], transfers: [], budgets: [], budget_items: [], attachments: [], drafts: [] };
   showAuth('login');
 }
 
@@ -796,17 +852,19 @@ document.addEventListener('click', async e => {
   const ds = b.dataset;
   if (ds.go) { if (ds.go === 'wallets') editWallet(null); go(ds.go); }
   else if (ds.new) openTx(null, { type: ds.new });
+  else if (ds.copy) copyNumber(ds.copy);
+  else if ('peek' in ds) setPeek(!S.peek);
   else if ('newTransfer' in ds) openTransfer();
   else if ('back' in ds) back();
   else if (ds.type) { setType(ds.type); }
-  else if (ds.tx) { const t = S.d.transactions.find(x => x.id === ds.tx); if (t) openTx(t); }
-  else if (ds.transfer) { const f = S.d.transfers.find(x => x.id === ds.transfer); if (f) openTransfer(f); }
+  else if (ds.tx) { const t = S.d.transactions.find(x => x.id === ds.tx); if (t && await allowPeek(isSecret(t))) openTx(t); }
+  else if (ds.transfer) { const f = S.d.transfers.find(x => x.id === ds.transfer); if (f && await allowPeek(isSecret(f))) openTransfer(f); }
   else if (ds.draft) openDraft(ds.draft);
   else if (ds.aiRetry) {
     if (b._busy) return; toast('Menganalisis dengan AI…');
     await track(b, (async () => { await Scanner.cloudProcess(ds.aiRetry, S.user.id, catNames()); await reload(); await openDraft(ds.aiRetry); })());
   }
-  else if (ds.wallet) editWallet(S.d.wallets.find(w => w.id === ds.wallet));
+  else if (ds.wallet) { const w = S.d.wallets.find(x => x.id === ds.wallet); if (await allowPeek(!S.peek && F.isSavings(w))) editWallet(w); }
   else if (ds.budget) editBudget(S.d.budgets.find(x => x.id === ds.budget));
   else if ('rmItem' in ds) b.closest('[data-item]').remove();
   else if (ds.delCat) {
@@ -825,6 +883,9 @@ document.addEventListener('click', async e => {
   else if (b.id === 'legacyImport') { if (b._busy) return; await track(b, (async () => { if (await importLegacy(S.legacy)) { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); } })()); }
   else if (b.id === 'legacyDismiss') { await DB.setMeta('legacy_imported', true); S.legacyDone = true; render(); }
 });
+
+// Aplikasi ditinggalkan (pindah aplikasi/tab) → simpanan disembunyikan lagi
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.peek) setPeek(false); });
 
 $('#txForm').addEventListener('submit', withLoading(submitTx));
 $('#delBtn').addEventListener('click', withLoading(deleteTxOrDraft));
@@ -872,8 +933,6 @@ document.addEventListener('input', e => {
 });
 ['#q', '#fMonth', '#fType', '#fWallet'].forEach(s => $(s).addEventListener('input', renderTx));
 // Tombol mata: tampilkan / sembunyikan password
-const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 for (const inp of document.querySelectorAll('input[type="password"]')) {
   const wrap = document.createElement('div'); wrap.className = 'pw';
   inp.replaceWith(wrap); wrap.append(inp);

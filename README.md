@@ -1210,8 +1210,9 @@ vercel.json / netlify.toml     Header cache & keamanan
 |---|---|
 | Register / login / logout / reset password (Supabase Auth) | Dibangun; diuji dengan Supabase tiruan |
 | Onboarding (profil, zona waktu, dompet pertama, kategori default) | Diuji E2E |
-| Dompet (jenis, saldo awal, arsip; tidak bisa dihapus bila sudah ada aktivitas) | Diuji E2E + SQL |
+| Dompet (jenis, no. rekening/HP opsional, saldo awal, arsip; tidak bisa dihapus bila sudah ada aktivitas) | Diuji E2E + SQL |
 | Pemasukan / pengeluaran (+ biaya admin), kategori | Diuji |
+| Dompet simpanan (jenis Tabungan): di luar total uang harian, nominal disamarkan + tombol mata, hanya lewat transfer. Hanya menyamarkan tampilan — ekspor CSV/JSON tetap lengkap | Diuji E2E |
 | Transfer antar-dompet (satu baris atomik, tidak mengubah total kekayaan) | Diuji |
 | Anggaran per periode (total & per kategori, ambang peringatan) | Diuji |
 | Laporan harian/mingguan/bulanan/tahunan, per kategori, per dompet, riwayat transfer, perbandingan periode, indikator data lokal | Diuji |
